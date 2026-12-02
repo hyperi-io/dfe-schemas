@@ -56,6 +56,7 @@ SETTINGS
     index_granularity = 2048,
     ttl_only_drop_parts = 1,
     merge_max_dynamic_subcolumns_in_wide_part = 64,
+    min_bytes_for_wide_part = 268435456,
     write_marks_for_substreams_in_compact_parts = 0
 COMMENT '@profile: timeseries'"""
 

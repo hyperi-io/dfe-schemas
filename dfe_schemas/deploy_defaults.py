@@ -56,6 +56,8 @@ SERVER_CONFIG: dict[str, Any] = {  # noqa: V107 - public API
 # memory limit.
 JSON_TABLE_SETTINGS: dict[str, int] = {
     "merge_max_dynamic_subcolumns_in_wide_part": 64,
+    # Fresh parts stay Compact, because merging Wide JSON parts runs out of memory.
+    "min_bytes_for_wide_part": 256 << 20,
 }
 
 _QUOTED_LITERAL = re.compile(r"'(?:[^'\\]|\\.)*'")

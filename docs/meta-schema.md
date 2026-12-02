@@ -662,6 +662,7 @@ SETTINGS
     index_granularity = 2048,
     ttl_only_drop_parts = 1,
     merge_max_dynamic_subcolumns_in_wide_part = 64,
+    min_bytes_for_wide_part = 268435456,
     write_marks_for_substreams_in_compact_parts = 0
 COMMENT '@profile: timeseries | @profile_version: 1.0.4 | @windows_audit_version: 2';
 ```
@@ -677,8 +678,9 @@ Clauses follow ClickHouse's order: `ENGINE`, `PARTITION BY`, `PRIMARY KEY` and `
 | `index_granularity` | Always | `DDLConfig.index_granularity` |
 | `ttl_only_drop_parts` | The table has a TTL and `ttl_only_drop_parts` is true | `1` when every TTL column appears in the `PARTITION BY` expression, else `0`. An unaligned TTL then deletes rows instead of dropping parts, because a part is dropped once every row in it has expired. |
 | `merge_max_dynamic_subcolumns_in_wide_part` | Any column resolves to `JSON` or a type wrapping it | `JSON_TABLE_SETTINGS` in `dfe_schemas/deploy_defaults.py` |
+| `min_bytes_for_wide_part` | Same | Same, `268435456` (256 MiB) |
 
-Uncapped, a merge over a JSON column with free-form keys writes one stream per dynamic subcolumn and runs ClickHouse out of memory. `json_table_settings()` in `deploy_defaults.py` decides whether a table gets the cap, after dropping quoted literals so an `Enum8('JSON' = 1)` label does not count, and adds the platform's JSON settings from `dfe_schemas/sql/platform.sql` (`write_marks_for_substreams_in_compact_parts = 0` on self-hosted alone). Every table renderer (`Renderer` for the manifest tables, the engine's `DDLGenerator` for source tables) emits them on `CREATE`.
+Uncapped, a merge over a JSON column with free-form keys writes one stream per dynamic subcolumn and runs ClickHouse out of memory. A Wide part stores each subcolumn in its own files, so a merge over Wide JSON parts holds a buffer for every one of them. A loader flush of about 10 MiB sits on the default 10 MiB Wide threshold, and a backlog of those merges fails on an 8 GiB replica. Below 256 MiB, parts stay Compact: one file, and a merge needs much less memory. Above it they go Wide, where single-path reads are faster. `json_table_settings()` in `deploy_defaults.py` decides whether a table gets the cap, after dropping quoted literals so an `Enum8('JSON' = 1)` label does not count, and adds the platform's JSON settings from `dfe_schemas/sql/platform.sql` (`write_marks_for_substreams_in_compact_parts = 0` on self-hosted alone). Every table renderer (`Renderer` for the manifest tables, the engine's `DDLGenerator` for source tables) emits them on `CREATE`.
 
 dfe-engine issues `ALTER TABLE ... MODIFY SETTING` on a JSON table that exists without them or with another value, and `RESET SETTING` for a platform-only setting the platform does not take, on engine start and on a source redeploy. Any other setting the table has is left alone.
 

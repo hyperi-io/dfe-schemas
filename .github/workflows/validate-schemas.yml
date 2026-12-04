@@ -41,13 +41,13 @@ jobs:
       - name: Checkout dfe-schemas
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # dfe-engine is private, so it is read with the org CI App.
+      # dfe-engine is private, so it is read with the CI tools App.
       - name: Mint a read token for dfe-engine
         id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ vars.GH_APP_CLIENT_ID }}
-          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.CI_TOOLS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_TOOLS_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: dfe-engine
           permission-contents: read

@@ -61,12 +61,18 @@ jobs:
           token: ${{ steps.token.outputs.token }}
           persist-credentials: false
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      # google-re2 has no cp315 wheel, so its source build needs the RE2 and abseil prefix this installs.
+      - name: Setup runtime (uv + Python + dfe-engine's native deps)
+        uses: hyperi-io/hyperi-ci/.github/actions/setup-runtime@main
+        with:
+          language: python
+          force-python-install: "true"
+          project-dir: .dfe-engine
 
       - name: Install dfe-engine
         working-directory: .dfe-engine
-        run: uv sync --frozen --no-dev
+        # A source build that sees GITHUB_ACTIONS can take a CI-only path: google-re2 runs bazel.
+        run: env -u GITHUB_ACTIONS uv sync --frozen --no-dev
 
       - name: Validate schemas
         run: .dfe-engine/.venv/bin/python scripts/validate_schemas.py

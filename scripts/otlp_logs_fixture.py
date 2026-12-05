@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = [
 #     "opentelemetry-sdk==1.45.1",
 #     "opentelemetry-exporter-otlp-proto-http==1.45.1",

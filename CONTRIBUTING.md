@@ -1,66 +1,6 @@
 # Contributing
 
-We welcome contributions to this project. By contributing, you agree to the
-terms outlined below.
-
-## Commit Message Format
-
-HyperI projects use [Conventional Commits](https://www.conventionalcommits.org/).
-All commits must follow this format:
-
-```text
-<type>(<scope>): <subject>
-
-[optional body]
-
-[optional footer(s)]
-```
-
-### Types
-
-| Type | Description | Severity signalled |
-|------|-------------|--------------------|
-| `feat` | A new feature | Minor (0.X.0) |
-| `fix` | A bug fix | Patch (0.0.X) |
-| `docs` | Documentation only | None |
-| `style` | Code style (formatting, semicolons, etc.) | None |
-| `refactor` | Code change that neither fixes a bug nor adds a feature | None |
-| `perf` | Performance improvement | Patch (0.0.X) |
-| `test` | Adding or correcting tests | None |
-| `build` | Changes to build system or dependencies | None |
-| `ci` | Changes to CI configuration | None |
-| `chore` | Other changes that don't modify src or test files | None |
-| `revert` | Reverts a previous commit | Varies |
-
-### Breaking Changes
-
-For breaking changes that require a major version bump, add `!` after the type
-or include `BREAKING CHANGE:` in the footer:
-
-```text
-feat!: remove deprecated API endpoints
-
-BREAKING CHANGE: The /v1/users endpoint has been removed. Use /v2/users instead.
-```
-
-### Examples
-
-```text
-feat(auth): add OAuth2 support for Google login
-
-fix(api): handle null response from upstream service
-
-docs: update installation instructions for Windows
-
-refactor(core)!: restructure module exports
-
-BREAKING CHANGE: Named exports are now used instead of default exports.
-```
-
-### Scope
-
-Scope is optional but recommended. Use it to indicate the area of the codebase
-affected (e.g., `api`, `auth`, `core`, `cli`, `docs`).
+This repository follows the [HyperI contributing guide](https://github.com/hyperi-io/.github/blob/main/.github/CONTRIBUTING.md).
 
 ## Versioning
 
@@ -75,61 +15,6 @@ tag follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 Schema YAML files carry their own independent version trees, unrelated to the
 package version - see [docs/meta-schema.md](docs/meta-schema.md).
-
-## License for Contributions
-
-All contributions to this project are licensed under the Business Source
-License 1.1 (BUSL-1.1), the same license that covers the project.
-
-Each version of the software (including your contributions) will automatically
-become available under the Apache License, Version 2.0 on the third
-anniversary of its release.
-
-## How to Contribute
-
-1. Fork the repository and create your branch from `main`
-2. Make your changes, following the commit message format above
-3. Run the checks below
-4. Open a pull request saying what the change does
-
-### Pull Request Checklist
-
-- [ ] Commits follow the conventional commit format
-- [ ] Tests pass (if applicable)
-- [ ] Documentation is updated (if applicable)
-
-A question about contributing goes in a new issue.
-
-## Run the checks locally before you push
-
-CI runs lint, format, tests, secret scan and dependency audit on every pull
-request, and on a push that changes code or carries a releasing commit. A push
-that changes only docs skips them, so the local run is the only check it gets:
-
-```bash
-hyperi-ci check
-```
-
-`hyperi-ci` is the HyperI CI CLI (public on PyPI). If you do not have it, install
-it once with `uv tool install hyperi-ci` (or `pipx install hyperi-ci`), or run it
-ad hoc with `uvx hyperi-ci check`. It runs the quality and test stages CI runs
-and reports what to fix. It does not run `validate-schemas.yml`: run
-`make render` and `make validate` for that.
-
-## CI/CD Workflow
-
-Two workflows run on every push and pull request. `ci.yml` is the standard
-hyperi-ci pipeline: quality, tests, and the build and publish on a release.
-`validate-schemas.yml` renders the manifest for every platform and runs
-`scripts/validate_schemas.py`. That checks the `current` version of each schema,
-derived and table file with dfe-engine's loader, and builds each source and
-catalogue file as an engine model, so it needs a cross-repo checkout hyperi-ci
-has no stage for. It does not walk `dlq/`.
-
-A push to main publishes only when the head commit's message carries a
-`Release: true` trailer. To release without one, run the CI workflow by hand
-(`workflow_dispatch`) with `from-head=true`: semantic-release picks the version
-and tags it, and the release tail publishes the wheel to PyPI.
 
 ## Context
 

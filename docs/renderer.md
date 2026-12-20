@@ -27,6 +27,8 @@ config:
     htmlLabels: true
   elk:
     preset: modelOrder
+    nodePlacementStrategy: BRANDES_KOEPF
+    nodePlacementAlignment: BALANCED
   themeVariables:
     fontSize: 15px
     lineColor: "#64748B"
@@ -50,6 +52,7 @@ config:
     .labelBkg{background:transparent!important}
     span.edgeLabel{display:inline-block;background:#FFFFFF!important;color:#1E293B;border:1px solid #94A3B8;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:500}
     span.edgeLabel p{background:transparent!important}
+    span.edgeLabel:empty{display:none}
     .label-icon{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
     .icon-shape path[stroke-width="0"][fill="none"]{fill:#FFFFFF;stroke:#FFFFFF;stroke-width:12px;stroke-linejoin:round}
     .icon-shape p{background:transparent!important;color:#0F172A}
@@ -65,7 +68,7 @@ flowchart TB
   accTitle: L4 Detail -- Renderer
   accDescr: The renderer takes the manifest, the definitions and the platform the probe names. It builds the table DDL, adds the platform DDL and takes a checksum that leaves the platform out, then hands statements and checksum to dfe-engine.
   manifest("<b>Manifest</b><br/><span>object and database</span>")
-  defs[["<b>Definitions</b><br/><span>columns, SQL, policy</span>"]]
+  defs("<b>Definitions</b><br/><span>columns, SQL, policy</span>")
   probe("<b>Platform probe</b><br/><span>Cloud or self-hosted</span>")
   subgraph rend["Renderer"]
     direction LR

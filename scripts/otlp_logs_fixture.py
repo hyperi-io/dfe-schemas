@@ -17,16 +17,16 @@ its listener, then read the receiver's records off the topic it wrote:
 
 import sys
 
-from opentelemetry._logs import LogRecord, SeverityNumber  # ty: ignore[unresolved-import]
-from opentelemetry.exporter.otlp.proto.http._log_exporter import (  # ty: ignore[unresolved-import]
+from opentelemetry._logs import LogRecord, SeverityNumber  # ty: ignore[import-not-found]
+from opentelemetry.exporter.otlp.proto.http._log_exporter import (  # ty: ignore[import-not-found]
     OTLPLogExporter,
 )
-from opentelemetry.sdk._logs import LoggerProvider  # ty: ignore[unresolved-import]
-from opentelemetry.sdk._logs.export import (  # ty: ignore[unresolved-import]
+from opentelemetry.sdk._logs import LoggerProvider  # ty: ignore[import-not-found]
+from opentelemetry.sdk._logs.export import (  # ty: ignore[import-not-found]
     SimpleLogRecordProcessor,
 )
-from opentelemetry.sdk.resources import Resource  # ty: ignore[unresolved-import]
-from opentelemetry.trace import TraceFlags  # ty: ignore[unresolved-import]
+from opentelemetry.sdk.resources import Resource  # ty: ignore[import-not-found]
+from opentelemetry.trace import TraceFlags  # ty: ignore[import-not-found]
 
 endpoint = sys.argv[1]
 resource = Resource(

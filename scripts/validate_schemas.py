@@ -111,11 +111,11 @@ def main() -> int:
 
     # dfe-engine is deliberately not a dependency: this script runs under its interpreter.
     try:
-        from dfe_engine.schema.schema_loader import (  # ty: ignore[unresolved-import]
+        from dfe_engine.schema.schema_loader import (  # ty: ignore[import-not-found]
             SchemaLoader,
             SchemaLoadError,
         )
-        from dfe_engine.source.type_registry import TypeRegistry  # ty: ignore[unresolved-import]
+        from dfe_engine.source.type_registry import TypeRegistry  # ty: ignore[import-not-found]
     except ImportError as exc:  # pragma: no cover - environment guard
         print(
             "dfe-engine is not importable. Install it first. Error: " + str(exc),
@@ -147,7 +147,7 @@ def main() -> int:
     table_files = sorted((repo_root / TABLES_DIR).rglob("*.yaml"))
     checked_tables = 0
     try:
-        from dfe_engine.schema.table_loader import (  # ty: ignore[unresolved-import]
+        from dfe_engine.schema.table_loader import (  # ty: ignore[import-not-found]
             load_table_config,
             load_table_spec,
         )
@@ -177,7 +177,7 @@ def main() -> int:
     source_files = sorted((repo_root / SOURCES_DIR).rglob("*.yaml"))
     checked_sources = 0
     try:
-        from dfe_engine.source.models import Source  # ty: ignore[unresolved-import]
+        from dfe_engine.source.models import Source  # ty: ignore[import-not-found]
     except ImportError:
         print(
             f"NOT VALIDATED: {len(source_files)} files under {SOURCES_DIR}/ -- "
@@ -185,7 +185,7 @@ def main() -> int:
             file=sys.stderr,
         )
     else:
-        from dfe_engine.source.engine_registry import (  # ty: ignore[unresolved-import]
+        from dfe_engine.source.engine_registry import (  # ty: ignore[import-not-found]
             EngineRegistry,
         )
 
@@ -216,7 +216,7 @@ def main() -> int:
     catalogue_files = sorted((repo_root / CATALOGUE_DIR).rglob("*.yaml"))
     checked_catalogue = 0
     try:
-        from dfe_engine.source.models import (  # ty: ignore[unresolved-import]
+        from dfe_engine.source.models import (  # ty: ignore[import-not-found]
             SourceWriteRequest,
             validate_source_name,
         )

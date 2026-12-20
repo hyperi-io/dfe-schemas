@@ -17,6 +17,8 @@ config:
     htmlLabels: true
   elk:
     preset: modelOrder
+    nodePlacementStrategy: BRANDES_KOEPF
+    nodePlacementAlignment: BALANCED
   themeVariables:
     fontSize: 15px
     lineColor: "#64748B"
@@ -40,6 +42,7 @@ config:
     .labelBkg{background:transparent!important}
     span.edgeLabel{display:inline-block;background:#FFFFFF!important;color:#1E293B;border:1px solid #94A3B8;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:500}
     span.edgeLabel p{background:transparent!important}
+    span.edgeLabel:empty{display:none}
     .label-icon{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
     .icon-shape path[stroke-width="0"][fill="none"]{fill:#FFFFFF;stroke:#FFFFFF;stroke-width:12px;stroke-linejoin:round}
     .icon-shape p{background:transparent!important;color:#0F172A}
@@ -51,26 +54,26 @@ config:
     .ui .label-icon{color:#D9480F}
     .ext .label-icon{color:#64748B}
 ---
-flowchart TB
+flowchart LR
   accTitle: L3 Components -- dfe-schemas
   accDescr: Inside dfe-schemas the renderer reads the manifest and the definitions it names. It hands checksummed statements to dfe-engine, which creates the ClickHouse objects and the Kafka bootstrap topics. dfe-loader reads the deployed columns from ClickHouse at runtime.
   subgraph pkg["dfe-schemas"]
     direction LR
-    manifest("<b>Manifest</b><br/><span>names every object, in order</span>")
+    manifest[["<b>Manifest</b><br/><span>names every object, in order</span>"]]
     defs[["<b>Definitions</b><br/><span>the YAML and SQL trees</span>"]]
-    renderer("<b>Renderer</b><br/><span>checksummed statements</span>")
+    renderer[["<b>Renderer</b><br/><span>checksummed statements</span>"]]
     manifest --> renderer
     defs --> renderer
   end
   engine("<b>dfe-engine</b><br/><span>creates every object</span>")
   subgraph stores["Deployment"]
-    direction LR
+    direction TB
     kafka[("<b>Kafka</b><br/><span>the bootstrap topics</span>")]
     clickhouse[("<b>ClickHouse</b><br/><span>tables, views, users, grants</span>")]
     loader("<b>dfe-loader</b><br/><span>reads the columns back</span>")
     kafka ~~~ clickhouse -.-> loader
   end
-  pkg -->|statements| engine
+  pkg --> engine
   engine -->|DDL, topics| stores
   class manifest,defs,renderer part
   class engine control

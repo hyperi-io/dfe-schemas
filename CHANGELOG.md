@@ -3,6 +3,19 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.2.34](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.33...v0.2.34) (2026-12-22)
+
+### What's Changed
+* fix(docs): set the house diagram frontmatter by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/145
+* fix(clickhouse): keep fresh JSON table parts Compact by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/147
+* fix(ci): check out dfe-engine with an App token by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/149
+* fix(ci): grant id-token write for release signing by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/148
+* fix(ci): read private sibling repos with the CI tools App by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/150
+* fix(deps): move to Python 3.15 by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/151
+* fix(ci): pick the schema validation runner from the org map by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/153
+* fix(deps): update astral-sh/setup-uv action to v10.4.2 by @renovate[bot] in https://github.com/hyperi-io/dfe-schemas/pull/146
+* fix(docs): clear the diagram-check and ty quality warnings by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/154
+
 ## [0.2.33](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.32...v0.2.33) (2026-11-27)
 
 ### What's Changed

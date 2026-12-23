@@ -149,9 +149,13 @@ def clickhouse() -> Iterator[ClickHouse]:
 
 
 def _skip_index_granules(client: ClickHouse, table: str, where: str) -> tuple[int, int]:
-    """(selected, initial) granules across every skip index the plan used."""
+    """(selected, initial) granules across every skip index the plan used.
+
+    Plans a row query, because a server that counts from a text index alone
+    lists no granules for ``count()``.
+    """
     body = client.run(
-        f"EXPLAIN indexes = 1, json = 1 SELECT count() FROM {table} WHERE {where} FORMAT TSVRaw"
+        f"EXPLAIN indexes = 1, json = 1 SELECT k FROM {table} WHERE {where} FORMAT TSVRaw"
     )
     plan = json.loads(body)[0]["Plan"]
     found: list[dict] = []

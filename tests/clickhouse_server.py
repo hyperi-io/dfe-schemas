@@ -39,8 +39,8 @@ import pytest
 
 # The ClickHouse dfe-infra deploys (versions.yaml, current stack), by digest.
 # renovate: datasource=docker depName=clickhouse/clickhouse-server
-_CH_TAG = "26.3.42.3"
-_CH_DIGEST = "sha256:21d572843e59539c7d100286b6f5a6053c341fe4b33c2d7b74b1ff7cb24c5399"
+_CH_TAG = "26.8.66.20"
+_CH_DIGEST = "sha256:c787699094569e879f7cb8e51145b75096785f7782eaca24aa88ddba19cb1fda"
 _IMAGE = f"clickhouse/clickhouse-server:{_CH_TAG}@{_CH_DIGEST}"
 
 _SUITE_LABEL = "io.hyperi.test.suite=dfe-schemas"

@@ -24,4 +24,6 @@ The `tiered` block renders `remote.storage.enable` on the landing topics when th
 
 A deployment's full topic set is the bootstrap set plus a landing topic for every active source and a `_load` topic for each source with a transform. The sink of an idle transform is left out: scalo's resolver drops `<base>_land` from an auto-discovered subscription when `<base>_load` exists, so creating the sink of a transform that produces nothing stops the loader reading that source. A source that resolves to the default landing topic adds nothing.
 
-The engine's boot identity may create and alter topics, but not delete them. Altering raises a partition count when a source's throughput grows and destroys nothing. Deleting belongs to a separate operator identity, so a compromised engine principal cannot drop the bus.
+The engine's Kafka user can create, alter and delete topics. Altering raises a partition count when a source's throughput grows and destroys no record.
+
+Where the engine manages topics, deleting a source removes the topics its deploys created and the records on them. Dropping a transform removes the `_load` topic once the transform has stopped and every record on it is read. dfe-infra grants the engine Delete on every topic, so its credential is worth protecting.

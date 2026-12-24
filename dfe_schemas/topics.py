@@ -77,7 +77,6 @@ class TopicPolicy:
     tiered: dict[str, Any]
     bootstrap: dict[str, list[dict[str, Any]]]
     derivation: dict[str, Any]  # noqa: V107 - public API
-    permissions: dict[str, bool]  # noqa: V107 - public API
 
     def landing_topic(self, source: str) -> str:  # noqa: V105 - public API
         """The topic a source's records arrive on, before any transform."""
@@ -176,5 +175,4 @@ def load_topic_policy(*, root: Path | None = None) -> TopicPolicy:
         tiered=entry.get("tiered") or {},
         bootstrap=entry.get("bootstrap") or {},
         derivation=entry.get("derivation") or {},
-        permissions=entry.get("permissions") or {},
     )

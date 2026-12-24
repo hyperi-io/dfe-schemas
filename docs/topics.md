@@ -12,7 +12,7 @@ Landing topics keep 24 hours: Kafka is the buffer in front of dfe-archiver, so t
 
 `main_land` is created up front so a bare deploy comes up. dfe-loader discovers `*_land` topics and treats finding none as fatal, so without one it restarts until something publishes, and nothing can publish through a loader that is down.
 
-Each fleet app has a dead-letter topic (`dfe_receiver_dlq`, `dfe_loader_dlq`, `dfe_archiver_dlq`, `dfe_fetcher_dlq`), and the transform family shares `dfe_transform_dlq`. The apps run a read-only root filesystem, so Kafka is every app's DLQ backend, and each app chart points its DLQ at the matching topic.
+Each fleet app has a dead-letter topic (`dfe_receiver_dlq`, `dfe_loader_dlq`, `dfe_archiver_dlq`, `dfe_fetcher_dlq`), and the transform family shares `dfe_transform_dlq`. The apps run a read-only root filesystem, so on a deployment with Kafka each app chart points its DLQ at the matching topic. A deployment without Kafka creates none of these topics, and dfe-infra turns the receiver's and loader's DLQs off there.
 
 ## Tiered storage
 
@@ -22,7 +22,7 @@ The `tiered` block renders `remote.storage.enable` on the landing topics when th
 
 ## Deriving a deployment's topics
 
-A deployment's full topic set is the bootstrap set plus a landing topic for every active source and a `_load` topic for each source with a transform. The sink of an idle transform is left out: scalo's resolver drops `<base>_land` from an auto-discovered subscription when `<base>_load` exists, so creating the sink of a transform that produces nothing stops the loader reading that source. A source that resolves to the default landing topic adds nothing.
+A deployment's full topic set is the bootstrap set plus a landing topic for every active source and a `_load` topic for each source with a transform. The sink of an idle transform is left out: scalo's resolver drops `<base>_land` from an auto-discovered subscription when `<base>_load` exists, so creating the sink of a transform that produces nothing stops the loader reading that source. A source that lands on the default landing topic adds no landing topic of its own.
 
 The engine's Kafka user can create, alter and delete topics. Altering raises a partition count when a source's throughput grows and destroys no record.
 

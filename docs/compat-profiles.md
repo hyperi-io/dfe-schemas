@@ -2,12 +2,12 @@
 
 A compatibility profile reads the header fields another platform, or an older DFE, writes, and sets the DFE header from them. It is data: versioned rule rows that dfe-engine compiles into the first hop's ordinary rules, so dfe-receiver and dfe-fetcher never learn that profiles exist. Profiles live in `compat-profiles/`, one file per profile, and ship in the wheel under `dfe_schemas/data/compat-profiles/`. These ship:
 
-| Profile | Reads | Sets | Off until a source opts in |
-|---------|-------|------|----------------------------|
-| `dfe-legacy-2x` | `tags.event.category` through the `aliases` table | `_source` | |
-| | `tags.event.org_id`, then `org_id`, skipping `unknown` and `dfesystem` | `_org_id` | |
-| `elastic-agent` | `data_stream.dataset` through the `aliases` table | `_source` | |
-| | `data_stream.namespace` | `_org_id` | `org-namespace` |
+| Profile | Reads | Sets | Opt-in row |
+| --- | --- | --- | --- |
+| `dfe-legacy-2x` | `tags.event.category`, `tags.event.org_id`, `org_id` | `_source`, `_org_id` | - |
+| `elastic-agent` | `data_stream.dataset`, `data_stream.namespace` | `_source`, `_org_id` | `org-namespace` |
+
+`_source` comes from the category or the dataset through the `aliases` table. `_org_id` comes from `tags.event.org_id`, then `org_id`, or from the namespace once a source opts in.
 
 DFE 2.1 wrote `unknown` where it had no org and `dfesystem` for its DLQ. Neither is a tenant, so both fall through to the default org instead of counting as a clamp violation. A 2.x receive time needs no row: the first hop stamps `_timestamp_received` itself, and the header reads `timestamp_received` and `received_at` after it.
 

@@ -2,7 +2,7 @@
 
 `roles/clickhouse.yaml` is the catalogue of ClickHouse tiers, service roles, the tenant role and their grants. The manifest creates each role through the renderer, and dfe-engine's reconciler binds users to them. An operator edits the tiers through governed-ops, and the engine reconciles whatever tiers the catalogue holds rather than a list in its code.
 
-`{db}` stands for the deployment's data database, filled in from `clickhouse.data_database` when the grants render. A literal name would grant on a database that a deployment which renamed its data database does not have.
+`{db}` stands for the deployment's data database, filled in from `clickhouse.data_database` when the grants render. A literal name would grant on a database that a deployment which renamed its data database doesn't have.
 
 A tier is what an identity can do and how much it can consume: grants, a settings profile and a quota. A service role is a fixed identity for one component. A role with `mint_user: true` gets a ClickHouse user and a secret from the secrets provider, and the others are granted to an existing identity when it is bound.
 
@@ -26,14 +26,16 @@ A whole org shares one pinned ClickHouse user, and a BI page fires several queri
 
 The service roles:
 
-| Role | What it holds |
-|---|---|
-| `loader` | Insert on the data database, and reads of `system.columns` and `system.tables` for its target schemas |
-| `query_reader` | The restricted reader the platform HyperDX connection and the KEDA shim use, with the introspection grants the ClickHouse dashboards query |
-| `hunt_runner` | Select and insert on the data database for the `INSERT ... SELECT` it builds from rule text, and `system.replicas` for how far behind each replica is. No `url()`, `s3()`, `remote()` or DDL |
-| `otel_writer` | Insert on the OTel tables, a read of `otel_traces` for the materialised view its inserts fire, and the health scrape |
-| `otel_reader` | Read on the data database, composed onto admin and infra-admin group users when they are bound, and never part of an analyst tier |
+`loader`: Insert on the data database, and reads of `system.columns` and `system.tables` for its target schemas.
 
-The introspection tables are named one by one rather than `system.*`, so a tenant never reaches them. `merge('system', '^metric_log')` skips a table the user cannot read, so when an upgrade rotates `metric_log` to `metric_log_0` the older history leaves the charts until that name is added to the list.
+`query_reader`: The restricted reader the platform HyperDX connection and the KEDA shim use, with the introspection grants the ClickHouse dashboards query.
 
-Each view grants SELECT to `query_reader` as part of its apply.
+`hunt_runner`: Select and insert on the data database for the `INSERT ... SELECT` it builds from rule text, and `system.replicas` for how far behind each replica is. No `url()`, `s3()`, `remote()` or DDL.
+
+`otel_writer`: Insert on the OTel tables, a read of `otel_traces` for the materialised view its inserts fire, and the health scrape.
+
+`otel_reader`: Read on the data database, composed onto admin and infra-admin group users when they are bound, and never part of an analyst tier.
+
+The introspection tables are named one by one rather than `system.*`, so a tenant never reaches them. `merge('system', '^metric_log')` skips a table the user can't read, so when an upgrade rotates `metric_log` to `metric_log_0` the older history leaves the charts until that name is added to the list.
+
+Each view grants SELECT to `query_reader` as part of its apply, and so does a table that declares `reader_grant`.

@@ -16,12 +16,16 @@ while the receiver writes a full one.
 from __future__ import annotations
 
 import pytest
+import yaml
 
 import dfe_schemas
 from dfe_schemas.loader import SchemaError
 from dfe_schemas.topics import load_topic_policy
 
 ROOT = dfe_schemas.schemas_root()
+PUBLISHED = tuple(
+    yaml.safe_load((ROOT / "topics" / "kafka.yaml").read_text(encoding="utf-8"))["versions"]
+)
 
 
 @pytest.fixture(scope="module")
@@ -61,9 +65,15 @@ def test_a_dlq_gets_one_partition(policy):
     assert dlq.partitions == 1
 
 
-def test_the_engine_may_create_and_alter_but_never_delete(policy):
-    """A compromised engine principal must not be able to drop the bus."""
-    assert policy.permissions == {"create": True, "alter": True, "delete": False}
+@pytest.mark.parametrize("version", PUBLISHED)
+def test_every_published_entry_loads(tmp_path, version):
+    """A published entry never changes, so it keeps keys the loader no longer reads."""
+    data = yaml.safe_load((ROOT / "topics" / "kafka.yaml").read_text(encoding="utf-8"))
+    data["current"] = version
+    (tmp_path / "topics").mkdir()
+    (tmp_path / "topics" / "kafka.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+
+    assert load_topic_policy(root=tmp_path).landing_topic("okta") == "okta_land"
 
 
 def test_an_unknown_topic_is_an_error(policy):

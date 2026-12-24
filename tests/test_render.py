@@ -264,6 +264,25 @@ def test_a_comment_reaches_clickhouse_as_written(manifest, comment, literal):
 
 
 @pytest.mark.parametrize(
+    ("attribute", "clause", "codec"),
+    [
+        ((), "DEFAULT", True),
+        (("materialized",), "MATERIALIZED", True),
+        (("alias",), "ALIAS", False),
+    ],
+)
+def test_an_alias_column_takes_no_codec_from_its_type(
+    manifest, attribute: tuple[str, ...], clause: str, codec: bool
+):
+    column = Column(name="c", primitive="integer", attribute=attribute, default="a")
+
+    rendered = Renderer(manifest).tables.column_def(column)
+
+    assert f" {clause} a" in rendered
+    assert ("CODEC(" in rendered) is codec
+
+
+@pytest.mark.parametrize(
     ("expr", "renders"),
     [
         pytest.param("@source: host.name", True, id="loader-source"),

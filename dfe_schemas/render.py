@@ -549,12 +549,15 @@ class TableDDL:
         """One column's definition: name, type, default, comment and codec."""
         resolved = self._registry.resolve(column)
         parts = [quote_ident(column.name, what="column name"), resolved.ch_type]
+        codec = resolved.codec
 
         if column.default:
             if "materialized" in column.attribute:
                 parts.append(f"MATERIALIZED {column.default}")
             elif "alias" in column.attribute:
                 parts.append(f"ALIAS {column.default}")
+                # An alias stores nothing, and ClickHouse rejects a codec on it.
+                codec = column.codec
             else:
                 parts.append(f"DEFAULT {column.default}")
 
@@ -575,8 +578,8 @@ class TableDDL:
         if comment:
             parts.append(f"COMMENT {_string_literal(comment)}")
 
-        if resolved.codec:
-            parts.append(f"CODEC({resolved.codec})")
+        if codec:
+            parts.append(f"CODEC({codec})")
         return " ".join(parts)
 
     def index_defs(self, column: Column) -> list[str]:

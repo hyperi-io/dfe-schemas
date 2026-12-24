@@ -37,22 +37,27 @@ A file sits in the folder for the quick-add tag the console offers it under, `un
 
 ## The `catalogue` block
 
-| Key | What it holds |
-|-----|---------------|
-| `package`, `data_stream` | The integration package and data stream the source reads |
-| `intakes` | Every way the data can arrive: `beats`, `receiver`, `fetcher` |
-| `framing` | Receiver intakes: `line` or `body`, whether the pipeline wants the syslog line or the body |
-| `beats` | The Beats module and fileset carrying the same source, where one does |
-| `variants` | Every compiled transform for the source, with the body's `transform.variant` first |
-| `detect` | An elastic entry with the receiver intake: the line markers dfe-transform-elastic's agentless mode identifies the source by |
+`package`, `data_stream`: The integration package and data stream the source reads.
+
+`intakes`: Every way the data can arrive: `beats`, `receiver`, `fetcher`.
+
+`framing`: Receiver intakes: `line` or `body`, whether the pipeline wants the syslog line or the body.
+
+`beats`: The Beats module and fileset carrying the same source, where one does.
+
+`variants`: Every compiled transform for the source, with the body's `transform.variant` first.
+
+`detect`: An elastic entry with the receiver intake: the line markers dfe-transform-elastic's agentless mode identifies the source by.
 
 `detect.markers` is a list. Each marker has a `priority` from 0 to 255 and exactly one of `any` (literals, any one on the line fires it), `all` (up to 8 literals that must all appear) or `cef` (a CEF or LEEF header's `vendor` and `product`, compared without regard to case). An `any` marker can name a `verify` check that dfe-transform-elastic runs on the bytes around the hit, and `note` says why the marker is there.
 
 The highest priority wins. A tie between literal markers goes to the source with the lower `detect.order`, which every entry with an `any` or `all` marker declares and no two entries share. A CEF marker loses a tie to any literal marker, and CEF ties go by transform variant. dfe-transform-elastic generates its marker table from these blocks in the dfe-schemas release it pins.
 
-`registries/elastic-variants.yaml` lists every variant dfe-transform-elastic registers, with the intakes each accepts. That repo's CI generates it and opens a `chore(elastic-variants)` PR here when it changes. `tests/test_catalogue.py` rejects an elastic entry with a variant not listed there, or one listing an intake that one of its variants does not accept.
+## Variants, intakes and match
 
-The body is written for the first of `fetcher`, `receiver` and `beats` the entry lists, so it has a `fetcher` block exactly when `fetcher` is an intake. dfe-engine replaces the match for the intake a create names: `beats` matches `data_stream.dataset` equal to `<package>.<data_stream>`, and `receiver` matches `_source` equal to the source name. A create that names no intake takes the first of `fetcher`, `beats` and `receiver` the entry lists.
+`registries/elastic-variants.yaml` lists every variant dfe-transform-elastic registers, with the intakes each accepts. That repo's CI generates it and opens a `chore(elastic-variants)` PR here when it changes. `tests/test_catalogue.py` rejects an elastic entry with a variant not listed there, or one listing an intake that one of its variants doesn't accept.
+
+The body is written for the first of `fetcher`, `receiver` and `beats` the entry lists, so it has a `fetcher` block exactly when `fetcher` is an intake. dfe-engine replaces the match for the intake a create names: `beats` matches `data_stream.dataset` or `event.dataset` equal to `<package>.<data_stream>`, and `receiver` matches `_source` equal to the source name. A create that names no intake takes the first of `fetcher`, `beats` and `receiver` the entry lists.
 
 An entry whose sole intake is `receiver` keeps the `match` it is written with, which is one `equals` test on a field the shipper sends, such as `@edgestream.event.src_type` for `edgestream/edgestream-hub-syslog.yaml`. A `_source` match there must still name the source. An entry may carry no `transform`, and then lists no `variants`.
 

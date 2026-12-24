@@ -5,10 +5,12 @@ A definition describes one object a deployment creates, and the definition trees
 | Fact | Value |
 |---|---|
 | Repo | `hyperi-io/dfe-schemas`, the trees at the repo root |
-| Package | the `dfe-schemas` wheel on PyPI, the trees as package data under `dfe_schemas/data/` |
-| Config | `registries/types.yaml` maps DFE primitives to ClickHouse types. `DFE_ENGINE_SCHEMAS_DIR` points dfe-engine at another tree |
+| Package | the `dfe-schemas` wheel on PyPI |
+| Config | `registries/types.yaml`, `DFE_ENGINE_SCHEMAS_DIR` |
 | Endpoints | none, they are files |
-| Metrics | none |
+| Metrics | - |
+
+The wheel has the trees as package data under `dfe_schemas/data/`. `registries/types.yaml` maps DFE primitives to ClickHouse types, and `DFE_ENGINE_SCHEMAS_DIR` points dfe-engine at another tree.
 
 Two families of definition exist, and which one a file belongs to decides how its column types resolve.
 
@@ -100,23 +102,33 @@ flowchart TB
 
 1. `tables/**` is written in exact ClickHouse types, because those columns are engine state and telemetry with nothing to map from.
 2. `common-header/**`, `meta/**`, `hunts/**`, `dlq/**` and `additional/**` use DFE primitives, and the **Type registry** maps each to a ClickHouse type.
-3. Composition puts the header columns first, then what the composed definition adds. The header wins, so a source cannot redefine `_org_id`.
+3. Composition puts the header columns first, then what the composed definition adds. The header wins, so a source can't redefine `_org_id`.
 4. The **Manifest** names the file each object comes from, and the **Renderer** reads it.
 
 A definition may drop header columns by name with `profile_exclude`. `hunts/results.yaml` drops `_raw` and `_tags`, because a detection references its source by `matched_uuid`. A second copy of the payload text, and an index over it, earn nothing.
 
 ## Interfaces
 
+The forms a definition takes:
+
 | Form | Meaning |
 |---|---|
-| `ch_type` | An exact ClickHouse type. It bypasses the primitive mapping and resolves NOT NULL, which is what a sorting key needs |
+| `ch_type` | An exact ClickHouse type |
 | `type` | A DFE primitive, mapped through `registries/types.yaml` |
-| Version tree | Each version entry is a complete column snapshot, not a delta. `current` names the default |
+| Version tree | Complete column snapshots by version |
 | Flat list | A column list with no versions |
+
+`ch_type` bypasses the primitive mapping and resolves NOT NULL, which is what a sorting key needs. In a version tree each entry is a complete column snapshot, not a delta, and `current` names the default.
 
 A file mixing `ch_type` and `type` is rejected rather than half-read.
 
 Versions follow SchemaVer: model, addition, revision. A published version is immutable, because consumers pin versions independently and an in-place edit changes what a pinned consumer resolves.
+
+## Views and core sources
+
+The SQL files under `views/` are the built-in analytics, overview, system and usage views. A view file opens with `CREATE OR REPLACE VIEW {db}.<name>`, and each `${name}` in it takes a value from `dfe_schemas.usage`.
+
+`sources/main.yaml` is the source in front of the landing table. When dfe-engine has a schemas directory it adopts the file at each start, and no API write can edit that source.
 
 ## Scaling and failure
 

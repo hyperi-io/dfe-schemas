@@ -105,21 +105,27 @@ flowchart LR
 4. **dfe-engine** reads the pinned wheel at boot, takes the schema lock, and compares each checksum with `dfe.schema_migrations` and the live server. It applies what is absent or additively changed and records the dfe-schemas version each object came from.
 5. **dfe-loader** reads the deployed columns from ClickHouse's `system.columns`, never from this repo.
 
-A change reaches a deployment only through an engine release. The engine image ships the wheel its `uv.lock` pins, and nothing reads this repository directly.
+A change to a table, view, role or topic reaches a deployment only through an engine release. The engine image ships the wheel its `uv.lock` pins, and nothing reads this repository directly. A change to the catalogue's `detect` blocks reaches one through a dfe-transform-elastic release, which builds its marker table from the wheel version it pins.
 
 ## Components
 
+The three parts inside dfe-schemas, and the page on each:
+
 | Part | Role | Page |
-|---|---|---|
-| Manifest | `manifest.yaml`: every object a deployment creates, in dependency order | [manifest.md](manifest.md) |
-| Definitions | The trees under `tables/`, `views/`, `roles/`, `topics/`, `common-header/`, `meta/`, `hunts/`, `dlq/` and `additional/` | [definitions.md](definitions.md) |
-| Renderer | `dfe_schemas.render`: one object to statements for one platform, with a checksum | [renderer.md](renderer.md) |
+| --- | --- | --- |
+| Manifest | Every object a deployment creates, in order | [manifest.md](manifest.md) |
+| Definitions | The YAML and SQL trees | [definitions.md](definitions.md) |
+| Renderer | Statements for one platform, with a checksum | [renderer.md](renderer.md) |
+
+The manifest is `manifest.yaml` and the renderer is `dfe_schemas.render`. The definition trees are `tables/`, `views/`, `roles/`, `topics/`, `common-header/`, `meta/`, `hunts/`, `dlq/`, `derived/` and `additional/`.
 
 ## External dependencies
 
+Each dependency and whether another can stand in for it. dfe-engine declares `dfe-schemas` by range in its `pyproject.toml`.
+
 | Dependency | Needed for | Swappable |
 |---|---|---|
-| dfe-engine | The one applier. It declares `dfe-schemas` by range in its `pyproject.toml` | No |
+| dfe-engine | The one applier | No |
 | ClickHouse | Every table, view, user, role and grant | ClickHouse Cloud or self-hosted, detected by a probe |
 | Kafka | The bootstrap topics | Any Kafka the engine reaches |
 | `ruamel.yaml` | The package's one runtime dependency | No |
@@ -132,26 +138,29 @@ The same DDL goes to every profile, slim, single and scale, and to Kubernetes an
 - Self-hosted on one node needs embedded Keeper, the `{cluster}`, `{shard}` and `{replica}` macros, and a cluster of one.
 - Self-hosted on several nodes needs the same plus SQL users and roles in Keeper.
 
-dfe-engine rejects a self-hosted server missing any of these at startup. [clickhouse-platform.md](clickhouse-platform.md) has the config.
+dfe-engine rejects a self-hosted server missing any of these at startup. The config is on the [ClickHouse platforms](clickhouse-platform.md) page.
 
 ## Design considerations
 
-| Aspect | How it is handled |
-|---|---|
-| Security | Database, table, column and index names go through `quote_ident`, which rejects anything that could end a statement early. Roles and grants are definitions like any table, so access changes are reviewed in the same PR as the schema. |
-| Reliability | Every statement converges: an `IF NOT EXISTS` creates and an `ALTER` re-asserts mutable state. A dependency declared later than its user is rejected, because that apply fails on a fresh cluster and succeeds on every re-run. |
-| Operations | A published schema version is immutable. A change is a new version entry, so a pinned consumer keeps what it resolved. |
-| Performance | Each column's use case picks its skip index from `registries/ddl.yaml`, and a TTL aligned with the partition key drops whole parts. |
+Security: A `CREATE TABLE` puts its database, table, column and index names through `quote_ident`, which rejects anything that could end a statement early. A database name must be a bare identifier. Roles and grants are definitions like any table, so access changes are reviewed in the same PR as the schema.
+
+Reliability: Every statement converges: an `IF NOT EXISTS` creates and an `ALTER` re-asserts mutable state. A dependency declared later than its user is rejected, because that apply fails on a fresh cluster and succeeds on every re-run.
+
+Operations: A published schema version is immutable. A change is a new version entry, so a pinned consumer keeps what it resolved.
+
+Performance: Each column's use case picks its skip index from `registries/ddl.yaml`, and a TTL aligned with the partition key drops whole parts.
 
 ## Why it's built this way
 
-| Decision | Reason |
-|---|---|
-| One list, one applier | What a deployment creates is in one file. Adding a table is a manifest entry and a definition, never engine code, a Job or an init container. |
-| `Replicated` engines everywhere | A literal plain engine is accepted on a cluster and lands on one replica, where every query succeeds and the answer depends on which node answered. So there is one engine form, and no plain fallback. |
-| A package, not a submodule | The trees sit at the repo root so a checkout reads as itself, and the wheel has a copy as package data. `schemas_root()` picks whichever exists. |
-| `ruamel.yaml`, not PyYAML | YAML 1.1 reads an unquoted `on` or `no` as a boolean and YAML 1.2 does not. dfe-engine reads the schema trees with the same parser, so both get one answer. Its `catalogue/` reader is PyYAML, so quote those words in a catalogue file. |
-| Validation outside the main CI workflow | `make validate` borrows dfe-engine's loader for the `meta/` models. Running it from `ci.yml` would put dfe-engine in this repo's dependency graph, a cycle, so it runs from `validate-schemas.yml`. |
+One list, one applier: What a deployment creates is in one file. Adding a table is a manifest entry and a definition, never engine code, a Job or an init container.
+
+`Replicated` engines everywhere: A literal plain engine is accepted on a cluster and lands on one replica, where every query succeeds and the answer depends on which node answered. So there is one engine form, and no plain fallback.
+
+A package, not a submodule: The trees sit at the repo root so a checkout reads as itself, and the wheel has a copy as package data. `schemas_root()` picks whichever exists.
+
+`ruamel.yaml`, not PyYAML: YAML 1.1 reads an unquoted `on` or `no` as a boolean and YAML 1.2 doesn't. dfe-engine reads the schema trees with the same parser, so both get one answer. Its `catalogue/` reader is PyYAML, so quote those words in a catalogue file.
+
+Validation outside the main CI workflow: `make validate` borrows dfe-engine's loader for the `meta/` models. Running it from `ci.yml` would put dfe-engine in this repo's dependency graph, a cycle, so it runs from `validate-schemas.yml`.
 
 ## Diagram map
 

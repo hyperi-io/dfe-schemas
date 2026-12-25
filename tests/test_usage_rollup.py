@@ -66,16 +66,13 @@ def _deploy(server: ClickHouse, database: str, *, skip: tuple[str, ...] = ("topi
     """The manifest applied in order, then all_sources the way dfe-engine builds it."""
     manifest = load_manifest(root=ROOT)
     renderer = Renderer(manifest, platform=Platform.SELF_HOSTED, data_database=database)
+    # Makes system.query_log, which the optional query archive reads.
+    server.run("SYSTEM FLUSH LOGS")
     for obj in manifest.objects:
         if obj.kind in skip:
             continue
-        try:
-            for statement in renderer.render(obj).statements:
-                server.run(statement)
-        except ClickHouseError:
-            # The engine skips an optional object the server will not take, so this does too.
-            if not obj.optional:
-                raise
+        for statement in renderer.render(obj).statements:
+            server.run(statement)
     server.run(f"CREATE TABLE {database}.syslog AS {database}.main")
     server.run(
         f"CREATE OR REPLACE TABLE {database}.all_sources (_timestamp_load DateTime64(3,'UTC'), "

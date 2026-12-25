@@ -13,17 +13,28 @@ message is on, and the failure shows up as a loader that reads an empty topic
 while the receiver writes a full one.
 """
 
+import re
+
 import pytest
-import yaml
+from ruamel.yaml import YAML
 
 import dfe_schemas
 from dfe_schemas.loader import SchemaError
 from dfe_schemas.topics import load_topic_policy
 
 ROOT = dfe_schemas.schemas_root()
-PUBLISHED = tuple(
-    yaml.safe_load((ROOT / "topics" / "kafka.yaml").read_text(encoding="utf-8"))["versions"]
-)
+KAFKA = (ROOT / "topics" / "kafka.yaml").read_text(encoding="utf-8")
+DLQS = ("receiver", "loader", "archiver", "fetcher", "transform")
+# Partitions, replicas and config per kind, as each entry was published.
+_SIZE = {"max.message.bytes": "16777216"}
+_DLQ = (1, 3, {**_SIZE, "retention.ms": "604800000"})
+_LAND = (12, 3, {**_SIZE, "retention.ms": "86400000"})
+_LAND_TIERED = (12, 3, {**_LAND[2], "remote.storage.enable": "true"})
+PUBLISHED = {
+    "1.0.0": (_LAND, _DLQ),
+    "1.1.0": (_LAND_TIERED, _DLQ),
+    "1.1.1": (_LAND_TIERED, _DLQ),
+}
 
 
 @pytest.fixture(scope="module")
@@ -63,15 +74,22 @@ def test_a_dlq_gets_one_partition(policy):
     assert dlq.partitions == 1
 
 
-@pytest.mark.parametrize("version", PUBLISHED)
-def test_every_published_entry_loads(tmp_path, version):
-    """A published entry never changes, so it keeps keys the loader no longer reads."""
-    data = yaml.safe_load((ROOT / "topics" / "kafka.yaml").read_text(encoding="utf-8"))
-    data["current"] = version
+@pytest.mark.parametrize("version", YAML(typ="safe").load(KAFKA)["versions"])
+def test_a_published_entry_renders_what_it_was_published_with(tmp_path, version):
+    """An entry never changes, so an old one keeps keys the loader no longer reads."""
     (tmp_path / "topics").mkdir()
-    (tmp_path / "topics" / "kafka.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    pinned = re.sub(r"(?m)^current: .*$", f'current: "{version}"', KAFKA)
+    (tmp_path / "topics" / "kafka.yaml").write_text(pinned, encoding="utf-8")
 
-    assert load_topic_policy(root=tmp_path).landing_topic("okta") == "okta_land"
+    specs = load_topic_policy(root=tmp_path).bootstrap_specs(
+        broker_count=3, kafka_tiered_storage=True
+    )
+
+    landing, dlq = PUBLISHED[version]
+    assert {s.name: (s.partitions, s.replication_factor, s.config) for s in specs} == {
+        "main_land": landing,
+        **{f"dfe_{app}_dlq": dlq for app in DLQS},
+    }
 
 
 def test_an_unknown_topic_is_an_error(policy):

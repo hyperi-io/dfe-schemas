@@ -164,12 +164,22 @@ def _cardinality(raw: dict[str, Any], *, lowcardinality: bool, source: Path, nam
     return declared
 
 
+def _reject_index(raw: dict[str, Any], *, source: Path, name: str) -> None:
+    """Refuse an ``index`` key, which no loader reads."""
+    if "index" in raw:
+        raise SchemaError(
+            f"column {name!r} in {source} sets 'index', which nothing reads: "
+            "a schema column picks one with 'use_case', a table lists it under 'indexes'"
+        )
+
+
 def _exact_column(raw: dict[str, Any], source: Path, json_paths: int) -> Column:
     """A ``tables/**`` column: an exact ClickHouse type, no primitive behind it."""
     name = raw.get("name")
     ch_type = raw.get("ch_type")
     if not name or not ch_type:
         raise SchemaError(f"column needs both 'name' and 'ch_type' in {source}: {raw!r}")
+    _reject_index(raw, source=source, name=name)
 
     attribute: list[str] = []
     default = raw.get("default")
@@ -204,11 +214,7 @@ def _primitive_column(raw: dict[str, Any], source: Path) -> Column:
     primitive = raw.get("type")
     if not name or not primitive:
         raise SchemaError(f"column needs both 'name' and 'type' in {source}: {raw!r}")
-    if "index" in raw:
-        raise SchemaError(
-            f"column {name!r} in {source} sets 'index', which nothing reads: "
-            "pick the index with 'use_case'"
-        )
+    _reject_index(raw, source=source, name=name)
     declared = _attributes(raw)
     return Column(
         name=name,

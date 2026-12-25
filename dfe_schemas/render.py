@@ -546,18 +546,33 @@ class TableDDL:
         return body
 
     def column_def(self, column: Column) -> str:
-        """One column's definition: name, type, default, comment and codec."""
+        """One column's definition: name, type, default, comment and codec.
+
+        Raises:
+            SchemaError: A computed column has no expression, an alias has a
+                codec, or the expr names an unknown directive.
+        """
         resolved = self._registry.resolve(column)
         parts = [quote_ident(column.name, what="column name"), resolved.ch_type]
         codec = resolved.codec
 
+        alias = "alias" in column.attribute
+        if alias and column.codec:
+            raise SchemaError(
+                f"column {column.name!r}: an alias stores nothing, so it takes no codec"
+            )
+        if not column.default and (alias or "materialized" in column.attribute):
+            raise SchemaError(
+                f"column {column.name!r}: a materialized or alias column needs its "
+                "expression in 'default'"
+            )
+
         if column.default:
             if "materialized" in column.attribute:
                 parts.append(f"MATERIALIZED {column.default}")
-            elif "alias" in column.attribute:
+            elif alias:
                 parts.append(f"ALIAS {column.default}")
-                # An alias stores nothing, and ClickHouse rejects a codec on it.
-                codec = column.codec
+                codec = None
             else:
                 parts.append(f"DEFAULT {column.default}")
 
@@ -669,7 +684,7 @@ class TableDDL:
 
 
 def _ttl_expression(column: str, ch_type: str, days: int) -> str:
-    """One column's TTL. A Date takes no ``>= 0`` guard: 26.3 refuses Date >= UInt8 (code 43)."""
+    """One column's TTL. A Date takes no ``>= 0`` guard: ClickHouse rejects Date >= UInt8 (code 43)."""
     name = _bare_or_quoted(column, what="TTL column")
     if ch_type in _DATE_TYPES:
         return f"{name} + INTERVAL {days} DAY DELETE"

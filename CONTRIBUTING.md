@@ -97,7 +97,7 @@ The invariants below are checks, not conventions. Without each one, the failure 
 - A refreshable materialised view renders `APPEND` and an `EVERY` or `AFTER` schedule, and nothing else. Without `APPEND` each refresh swaps the target for its result and drops every day the source no longer holds. A `SETTINGS all_replicas = 1` would run every refresh on every replica, where the Replicated database hands each one to a single replica.
 - A `${name}` placeholder in a view with no value in `dfe_schemas.usage.SQL_VALUES` is rejected, so the names the usage views read cannot drift from the ones the engine imports.
 - A role is created before its quota, because ClickHouse rejects a quota naming a role that does not exist yet, and that shows up against a cluster where the role was not present.
-- In a CREATE TABLE the database, table, column and index names go through `quote_ident`, which rejects a backtick, quote, parenthesis, semicolon, backslash or whitespace. Everything shipped here is committed, so this catches an edit rather than an attack, but such a name would end the statement early and start another one.
+- In a CREATE TABLE the database, table and column names, and the index names built from a column, go through `quote_ident`, which rejects a backtick, quote, parenthesis, semicolon, backslash or whitespace. Everything shipped here is committed, so this catches an edit rather than an attack, but such a name would end the statement early and start another one.
 
 Every rendered statement converges. An `IF NOT EXISTS` creates and an `ALTER` re-asserts mutable state, so an edit reaches an object that exists.
 

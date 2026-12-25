@@ -24,7 +24,7 @@ Inside a Replicated database ClickHouse rejects `ON CLUSTER` on a table outright
 
 Self-hosted ClickHouse therefore needs Keeper (embedded `keeper_server` on a single node, an ensemble on a cluster), the `{cluster}`, `{shard}` and `{replica}` macros, and a `remote_servers` cluster that `{cluster}` names. A single node declares a cluster of one. Keeper's data lives on the same persistent volume as ClickHouse's: lose one without the other and every replicated table goes read-only until `SYSTEM RESTORE REPLICA`.
 
-A cluster of more than one server needs its SQL users and roles in Keeper as well. DFE creates them once, and a `local_directory` storage keeps them on the one server that ran the statement. The `user_directories` block must REPLACE the default. Appending `<replicated>` leaves `local_directory` ahead of it, and the first writable storage takes every `CREATE ROLE`. A server with replicated access storage doesn't start when Keeper is unreachable (it exits 231 on 26.3), so Keeper comes up first. A single node may keep local access storage.
+A cluster of more than one server needs its SQL users and roles in Keeper as well. DFE creates them once, and a `local_directory` storage keeps them on the one server that ran the statement. The `user_directories` block must REPLACE the default. Appending `<replicated>` leaves `local_directory` ahead of it, and the first writable storage takes every `CREATE ROLE`. A server with replicated access storage doesn't start when Keeper is unreachable (it exits 231), so Keeper comes up first. A single node may keep local access storage.
 
 dfe-engine rejects a server missing any of these at startup, with a message that says what is missing. There is no plain `MergeTree` fallback, because a second engine form is how one table ended up plain on one replica and replicated on the others. A single node, for reference, with the access storage a cluster needs:
 
@@ -62,9 +62,9 @@ The `<identity>` is `dfe:<password>` from a generated secret, fixed for the life
 
 ## Inserts deduplicate
 
-The Replicated engines drop an insert with data byte-identical to a recent one, so a single node deduplicates as well, where a plain `MergeTree` keeps no deduplication window by default. That absorbs a resend of the same data and nothing more. An async insert is hashed per insert, so a resend is caught even when `async_insert` coalesces it with other rows (26.3). A retry that re-batches its rows with other rows is different data and lands again, so at-least-once delivery can still store a duplicate, and that is accepted.
+The Replicated engines drop an insert with data byte-identical to a recent one, so a single node deduplicates as well, where a plain `MergeTree` keeps no deduplication window by default. That absorbs a resend of the same data and nothing more. An async insert is hashed per insert, so a resend is caught even when `async_insert` coalesces it with other rows. A retry that re-batches its rows with other rows is different data and lands again, so at-least-once delivery can still store a duplicate, and that is accepted.
 
-On 26.3 `deduplicate_insert` (default `enable`) overrides `insert_deduplicate` and `async_insert_deduplicate`, so `insert_deduplicate = 0` alone doesn't turn it off. A writer that needs every identical row to land, such as a ledger, sends `deduplicate_insert = 'disable'`.
+`deduplicate_insert` (default `enable`) overrides `insert_deduplicate` and `async_insert_deduplicate`, so `insert_deduplicate = 0` alone doesn't turn it off. A writer that needs every identical row to land, such as a ledger, sends `deduplicate_insert = 'disable'`.
 
 ## The probe, and the SQL it picks from
 

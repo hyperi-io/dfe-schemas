@@ -59,7 +59,7 @@ The `table` block takes these keys:
 
 `reader_grant`: `true` renders `GRANT SELECT` on the table to the reader role after the CREATE, as every view does.
 
-A TTL over a `Date` column renders without the `>= 0` guard, which 26.3 rejects there (code 43).
+A TTL over a `Date` column renders without the `>= 0` guard, which ClickHouse rejects there (code 43).
 
 Given a `Merge` engine, which stores no rows, the renderer writes it as declared, with `{db}` filled in, and the table takes none of the MergeTree clauses above:
 

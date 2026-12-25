@@ -142,7 +142,7 @@ dfe-engine rejects a self-hosted server missing any of these at startup. The con
 
 ## Design considerations
 
-Security: A `CREATE TABLE` puts its database, table, column and index names through `quote_ident`, which rejects anything that could end a statement early. A database name must be a bare identifier. Roles and grants are definitions like any table, so access changes are reviewed in the same PR as the schema.
+Security: A `CREATE TABLE` puts its database, table and column names, and the index names built from a column, through `quote_ident`, which rejects anything that could end a statement early. A table's `indexes` lines go in as written. A database name must be a bare identifier. Roles and grants are definitions like any table, so access changes are reviewed in the same PR as the schema.
 
 Reliability: Every statement converges: an `IF NOT EXISTS` creates and an `ALTER` re-asserts mutable state. A dependency declared later than its user is rejected, because that apply fails on a fresh cluster and succeeds on every re-run.
 

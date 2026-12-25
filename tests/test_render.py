@@ -283,6 +283,25 @@ def test_an_alias_column_takes_no_codec_from_its_type(
 
 
 @pytest.mark.parametrize(
+    ("attribute", "default", "codec", "match"),
+    [
+        ("alias", "a", "ZSTD(1)", "takes no codec"),
+        ("alias", None, None, "needs its expression"),
+        ("materialized", None, None, "needs its expression"),
+    ],
+)
+def test_a_computed_column_clickhouse_would_reject_is_refused(
+    manifest, attribute: str, default: str | None, codec: str | None, match: str
+):
+    column = Column(
+        name="c", primitive="integer", attribute=(attribute,), default=default, codec=codec
+    )
+
+    with pytest.raises(SchemaError, match=match):
+        Renderer(manifest).tables.column_def(column)
+
+
+@pytest.mark.parametrize(
     ("expr", "renders"),
     [
         pytest.param("@source: host.name", True, id="loader-source"),

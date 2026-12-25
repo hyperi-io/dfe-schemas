@@ -453,19 +453,19 @@ Each use case renders the index below on the ClickHouse the stack pins. Read the
 | `key_search` | two `text(tokenizer=array)` indexes | 1 |
 | `similarity_search(<dims>)` | `vector_similarity('hnsw', 'cosineDistance', <dims>)` | 100000000 |
 
-`dimension`: `set(0)` holds the exact distinct values per granule, but prunes nothing on a Nullable column on 26.3.
+`dimension`: `set(0)` holds the exact distinct values per granule, but prunes nothing on a Nullable column.
 
 `exact_match`: `set(0)` on `cardinality: low` when not Nullable, else `bloom_filter`. The bloom filter is probabilistic: false positives, no false negatives. It takes `IPv6`, and on an `Array` column it answers `has()`, `hasAny()` and `hasAll()`.
 
 `range`: Stores min and max per granule.
 
-`word_search`: Text index (26.2 and later), row-level filtering.
+`word_search`: Text index, row-level filtering.
 
 `substring_search`: Character n-gram text index for substring matching.
 
 `key_search`: One index over `mapKeys(col)` and one over `mapValues(col)`. A text index rejects a `Map` column itself, so the keys and the values are indexed apart.
 
-`similarity_search(<dims>)`: One index per part: at granularity 1 each granule gets a separate graph and the top-k comes back wrong. `hnsw` is the one method 26.3 implements.
+`similarity_search(<dims>)`: One index per part: at granularity 1 each granule gets a separate graph and the top-k comes back wrong. `hnsw` is the one method ClickHouse implements.
 
 The catalogue holds one answer per use case. `tokenbf_v1` and `ngrambf_v1` are not among them: the ClickHouse DFE ships deprecates both in favour of the text index.
 
@@ -743,7 +743,7 @@ Clauses follow ClickHouse's order: `ENGINE`, `PARTITION BY`, `PRIMARY KEY` and `
 
 `merge_max_dynamic_subcolumns_in_wide_part` is emitted when: any column resolves to `JSON` or a type wrapping it. Value: `JSON_TABLE_SETTINGS` in `dfe_schemas/deploy_defaults.py`.
 
-`min_bytes_for_wide_part` is emitted when: same. Value: Same, `268435456` (256 MiB).
+`min_bytes_for_wide_part` is emitted when: any column resolves to `JSON` or a type wrapping it. Value: `268435456` (256 MiB), also from `JSON_TABLE_SETTINGS`.
 
 Uncapped, a merge over a JSON column with free-form keys writes one stream per dynamic subcolumn and runs ClickHouse out of memory. A Wide part stores each subcolumn in its own files, so a merge over Wide JSON parts holds a buffer for every one of them. A loader flush of about 10 MiB sits on the default 10 MiB Wide threshold, and a backlog of those merges fails on an 8 GiB replica. Below 256 MiB, parts stay Compact: one file, and a merge needs much less memory. Above it they go Wide, where single-path reads are faster.
 
@@ -763,9 +763,9 @@ dfe-engine issues `ALTER TABLE ... MODIFY SETTING` on a JSON table that exists w
 
 `ttl_columns`, default `partition_column` from the `table` block of `registries/ddl.yaml`, as a one-item list: Columns used in TTL expressions. The partition column alone, so `ttl_only_drop_parts` can drop whole parts. `ttl_days` over an empty list, or over a column the table lacks, is rejected.
 
-`partition_column`, default The `table` block of `registries/ddl.yaml`: Column `PARTITION BY` is built from. No `PARTITION BY` when the table lacks it.
+`partition_column`, default from the `table` block of `registries/ddl.yaml`: Column `PARTITION BY` is built from. No `PARTITION BY` when the table lacks it.
 
-`partition_granularity`, default The `table` block of `registries/ddl.yaml`: `day` gives `toYYYYMMDD(column)`, `month` gives `toYYYYMM(column)`.
+`partition_granularity`, default from the `table` block of `registries/ddl.yaml`: `day` gives `toYYYYMMDD(column)`, `month` gives `toYYYYMM(column)`.
 
 `partition_by`, default `None`: A raw `PARTITION BY` expression, emitted verbatim. Wins over `partition_column` and `partition_granularity`.
 
@@ -775,7 +775,7 @@ dfe-engine issues `ALTER TABLE ... MODIFY SETTING` on a JSON table that exists w
 
 `extra_indexes`, default `[]`: Raw `INDEX` definitions appended to the column list.
 
-`index_granularity`, default The `table` block of `registries/ddl.yaml`: ClickHouse granule size.
+`index_granularity`, default from the `table` block of `registries/ddl.yaml`: ClickHouse granule size.
 
 `ttl_only_drop_parts`, default `True`: Emit the `ttl_only_drop_parts` setting on a table with a TTL. See Table SETTINGS.
 

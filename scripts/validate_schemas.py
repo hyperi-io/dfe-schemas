@@ -13,9 +13,7 @@ Walks the schema directories, loads each file through ``SchemaLoader``
 the ``TypeRegistry`` (type/use_case/attribute/ch_override semantics).
 Exits non-zero on the first batch of errors. Requires dfe-engine importable.
 
-``tables/`` is validated separately: those files are written in exact
-ClickHouse types, so the check is that each one builds a TableSpec.
-``sources/`` likewise: each file must build a Source.
+``sources/`` is validated separately: each file must build a Source.
 ``catalogue/`` files must each build a SourceWriteRequest under a valid source name.
 """
 
@@ -33,8 +31,6 @@ SCHEMA_DIRS = ("common-header", "meta", "hunts", "additional")
 # Not in SCHEMA_DIRS: a derived schema declares `select`, not `columns`, so it
 # validates by resolving against its base rather than through load_columns.
 DERIVED_DIR = "derived"
-
-TABLES_DIR = "tables"
 
 SOURCES_DIR = "sources"
 
@@ -109,11 +105,22 @@ def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
     registries = repo_root / REGISTRIES_DIR
 
+    # The engine resolves refs against the schemas root, and the root being validated is this checkout.
+    os.environ.setdefault("DFE_ENGINE_SCHEMAS_DIR", str(repo_root))
+
     # dfe-engine is deliberately not a dependency: this script runs under its interpreter.
     try:
         from dfe_engine.schema.schema_loader import (  # ty: ignore[import-not-found]
             SchemaLoader,
             SchemaLoadError,
+        )
+        from dfe_engine.source.engine_registry import (  # ty: ignore[import-not-found]
+            EngineRegistry,
+        )
+        from dfe_engine.source.models import (  # ty: ignore[import-not-found]
+            Source,
+            SourceWriteRequest,
+            validate_source_name,
         )
         from dfe_engine.source.type_registry import TypeRegistry  # ty: ignore[import-not-found]
     except ImportError as exc:  # pragma: no cover - environment guard
@@ -141,137 +148,62 @@ def main() -> int:
             continue
         errors.extend(f"{rel}: {err}" for err in SchemaLoader.validate_columns(columns, registry))
 
-    # The loader resolves refs against the schemas root, and the root being
-    # validated is this checkout.
-    os.environ.setdefault("DFE_ENGINE_SCHEMAS_DIR", str(repo_root))
-    table_files = sorted((repo_root / TABLES_DIR).rglob("*.yaml"))
-    checked_tables = 0
-    try:
-        from dfe_engine.schema.table_loader import (  # ty: ignore[import-not-found]
-            load_table_config,
-            load_table_spec,
-        )
-    except ImportError:
-        print(
-            f"NOT VALIDATED: {len(table_files)} files under {TABLES_DIR}/ -- "
-            "the installed dfe-engine has no table loader",
-            file=sys.stderr,
-        )
-    else:
-        for path in table_files:
-            rel = path.relative_to(repo_root)
-            ref = str(rel.with_suffix(""))
-            try:
-                entry = SchemaLoader.load_version_entry(path, require_columns=False)
-                # A config-only definition (tables/core/) declares DDL config for
-                # a table whose columns come from composition, so it validates
-                # through the config loader rather than the spec loader.
-                if "columns" in entry:
-                    load_table_spec(ref, "dfe")
-                else:
-                    load_table_config(ref, "dfe")
-                checked_tables += 1
-            except Exception as exc:
-                errors.append(f"{rel}: {exc}")
-
+    # The engine saves a source only when its engine follows the variant's argument rule.
+    check_arguments = EngineRegistry.from_file(registries / "engines.yaml").validate_arguments
     source_files = sorted((repo_root / SOURCES_DIR).rglob("*.yaml"))
     checked_sources = 0
-    try:
-        from dfe_engine.source.models import Source  # ty: ignore[import-not-found]
-    except ImportError:
-        print(
-            f"NOT VALIDATED: {len(source_files)} files under {SOURCES_DIR}/ -- "
-            "the installed dfe-engine has no source model",
-            file=sys.stderr,
-        )
-    else:
-        from dfe_engine.source.engine_registry import (  # ty: ignore[import-not-found]
-            EngineRegistry,
-        )
-
-        # The engine saves a source only when its engine follows the variant's argument rule; an older dfe-engine has no such check and cannot read this registry format.
-        check_arguments = None
-        if hasattr(EngineRegistry, "validate_arguments"):
-            check_arguments = EngineRegistry.from_file(
-                registries / "engines.yaml"
-            ).validate_arguments
-        else:
-            print(
-                f"NOT VALIDATED: engine arguments under {SOURCES_DIR}/ -- "
-                "the installed dfe-engine has no argument check",
-                file=sys.stderr,
-            )
-
-        for path in source_files:
-            rel = path.relative_to(repo_root)
-            try:
-                doc = _read_yaml(path) or {}
-                source = Source.model_validate({**doc, "source": SOURCE_NAME_PLACEHOLDER})
-                if check_arguments is not None and source.schema_config.engine:
-                    check_arguments(source.schema_config.engine)
-                checked_sources += 1
-            except Exception as exc:
-                errors.append(f"{rel}: {exc}")
+    for path in source_files:
+        rel = path.relative_to(repo_root)
+        try:
+            doc = _read_yaml(path) or {}
+            source = Source.model_validate({**doc, "source": SOURCE_NAME_PLACEHOLDER})
+            if source.schema_config.engine:
+                check_arguments(source.schema_config.engine)
+            checked_sources += 1
+        except Exception as exc:
+            errors.append(f"{rel}: {exc}")
 
     catalogue_files = sorted((repo_root / CATALOGUE_DIR).rglob("*.yaml"))
     checked_catalogue = 0
-    try:
-        from dfe_engine.source.models import (  # ty: ignore[import-not-found]
-            SourceWriteRequest,
-            validate_source_name,
-        )
-    except ImportError:
-        errors.append(
-            f"{CATALOGUE_DIR}/: {len(catalogue_files)} files not validated, "
-            "the installed dfe-engine has no source write model"
-        )
-    else:
-        for path in catalogue_files:
-            rel = path.relative_to(repo_root)
-            try:
-                # The write model ignores the catalogue block, as POST /sources does.
-                write = SourceWriteRequest.model_validate(_read_yaml(path=path) or {})
-                validate_source_name(name=write.source or "")
-                checked_catalogue += 1
-            except (ValueError, YAMLError) as exc:
-                errors.append(f"{rel}: {exc}")
+    for path in catalogue_files:
+        rel = path.relative_to(repo_root)
+        try:
+            # The write model ignores the catalogue block, as POST /sources does.
+            write = SourceWriteRequest.model_validate(_read_yaml(path=path) or {})
+            validate_source_name(name=write.source or "")
+            checked_catalogue += 1
+        except (ValueError, YAMLError) as exc:
+            errors.append(f"{rel}: {exc}")
 
     derived_files = sorted((repo_root / DERIVED_DIR).rglob("*.yaml"))
     checked_derived = 0
-    if not hasattr(SchemaLoader, "apply_derived_schema"):
-        print(
-            f"NOT VALIDATED: {len(derived_files)} files under {DERIVED_DIR}/ -- "
-            "the installed dfe-engine cannot resolve a derived schema",
-            file=sys.stderr,
-        )
-    else:
-        base_cache: dict[tuple[Path, str], Any] = {}
-        for path in derived_files:
-            rel = path.relative_to(repo_root)
-            try:
-                doc = _read_yaml(path) or {}
-                base = doc.get("base")
-                base_version = doc.get("base_version")
-                if not base or not base_version:
-                    errors.append(f"{rel}: a derived schema declares both base and base_version")
-                    continue
-                base_path = repo_root / f"{base}.yaml"
-                if not base_path.exists():
-                    errors.append(f"{rel}: base {base!r} resolves to no file in this repo")
-                    continue
-                base_columns = _base_columns(
-                    base_cache,
-                    base_path=base_path,
-                    base_version=base_version,
-                    load_columns=SchemaLoader.load_columns,
-                )
-                resolved = SchemaLoader.apply_derived_schema(base_columns, path)
-                errors.extend(
-                    f"{rel}: {err}" for err in SchemaLoader.validate_columns(resolved, registry)
-                )
-                checked_derived += 1
-            except Exception as exc:
-                errors.append(f"{rel}: {exc}")
+    base_cache: dict[tuple[Path, str], Any] = {}
+    for path in derived_files:
+        rel = path.relative_to(repo_root)
+        try:
+            doc = _read_yaml(path) or {}
+            base = doc.get("base")
+            base_version = doc.get("base_version")
+            if not base or not base_version:
+                errors.append(f"{rel}: a derived schema declares both base and base_version")
+                continue
+            base_path = repo_root / f"{base}.yaml"
+            if not base_path.exists():
+                errors.append(f"{rel}: base {base!r} resolves to no file in this repo")
+                continue
+            base_columns = _base_columns(
+                base_cache,
+                base_path=base_path,
+                base_version=base_version,
+                load_columns=SchemaLoader.load_columns,
+            )
+            resolved = SchemaLoader.apply_derived_schema(base_columns, path)
+            errors.extend(
+                f"{rel}: {err}" for err in SchemaLoader.validate_columns(resolved, registry)
+            )
+            checked_derived += 1
+        except Exception as exc:
+            errors.append(f"{rel}: {exc}")
 
     if errors:
         print("Schema validation FAILED:")
@@ -280,7 +212,7 @@ def main() -> int:
         return 1
 
     print(
-        f"Validated {len(files)} schema files, {checked_tables} table definitions, "
+        f"Validated {len(files)} schema files, "
         f"{checked_sources} source definitions, {checked_catalogue} catalogue sources and "
         f"{checked_derived} derived schemas: OK"
     )

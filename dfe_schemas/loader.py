@@ -8,11 +8,8 @@
 
 """The reader dfe-schemas needs to check its own content.
 
-``make validate`` needed dfe-engine importable, so the source of truth could
-not validate itself without its consumer -- a cycle, and one that got worse the
-moment this package became the only place a table is defined. This module is
-the loader vendored back in: version trees, the two column shapes, the type
-registry and header composition.
+It holds the version trees, the two column shapes, the type registry and header
+composition, so nothing here needs dfe-engine to load a definition.
 
 Two column shapes meet here. ``tables/**`` are written in exact ClickHouse
 types, because their columns are engine state and telemetry with nothing to map
@@ -164,12 +161,28 @@ def _cardinality(raw: dict[str, Any], *, lowcardinality: bool, source: Path, nam
     return declared
 
 
+def _reject_index(raw: dict[str, Any], *, source: Path, name: str) -> None:
+    """Refuse an ``index`` key, which no loader reads."""
+    if "index" in raw:
+        raise SchemaError(
+            f"column {name!r} in {source} sets 'index', which nothing reads: "
+            "a schema column picks one with 'use_case', a table lists it under 'indexes'"
+        )
+
+
 def _exact_column(raw: dict[str, Any], source: Path, json_paths: int) -> Column:
     """A ``tables/**`` column: an exact ClickHouse type, no primitive behind it."""
     name = raw.get("name")
     ch_type = raw.get("ch_type")
     if not name or not ch_type:
         raise SchemaError(f"column needs both 'name' and 'ch_type' in {source}: {raw!r}")
+    _reject_index(raw, source=source, name=name)
+    unread = [key for key in ("use_case", "attribute", "expr") if key in raw]
+    if unread:
+        raise SchemaError(
+            f"column {name!r} in {source} has an exact 'ch_type', so nothing reads "
+            f"{', '.join(map(repr, unread))}"
+        )
 
     attribute: list[str] = []
     default = raw.get("default")
@@ -204,10 +217,12 @@ def _primitive_column(raw: dict[str, Any], source: Path) -> Column:
     primitive = raw.get("type")
     if not name or not primitive:
         raise SchemaError(f"column needs both 'name' and 'type' in {source}: {raw!r}")
-    if "index" in raw:
+    _reject_index(raw, source=source, name=name)
+    unread = [key for key in ("materialized", "lowcardinality") if key in raw]
+    if unread:
         raise SchemaError(
-            f"column {name!r} in {source} sets 'index', which nothing reads: "
-            "pick the index with 'use_case'"
+            f"column {name!r} in {source} has a primitive 'type', so nothing reads "
+            f"{', '.join(map(repr, unread))}"
         )
     declared = _attributes(raw)
     return Column(

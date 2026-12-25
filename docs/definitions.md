@@ -118,7 +118,7 @@ The forms a definition takes:
 | Version tree | Complete column snapshots by version |
 | Flat list | A column list with no versions |
 
-`ch_type` bypasses the primitive mapping and resolves NOT NULL, which is what a sorting key needs. In a version tree each entry is a complete column snapshot, not a delta, and `current` names the default.
+`ch_type` bypasses the primitive mapping and resolves NOT NULL, which is what a sorting key needs. `current` names a version tree's default.
 
 A file mixing `ch_type` and `type` is rejected rather than half-read.
 
@@ -128,7 +128,7 @@ Versions follow SchemaVer: model, addition, revision. A published version is imm
 
 The SQL files under `views/` are the built-in analytics, overview, system and usage views. A view file opens with `CREATE OR REPLACE VIEW {db}.<name>`, and each `${name}` in it takes a value from `dfe_schemas.usage`.
 
-`sources/main.yaml` is the source in front of the landing table. When dfe-engine has a schemas directory it adopts the file at each start, and no API write can edit that source.
+`sources/main.yaml` is the source in front of the landing table. When dfe-engine has a schemas directory it adopts the file at each start, and no API write can edit that source. `sources/dfe-alerts.yaml` puts a source in front of the detection table, so a hunt can query earlier detections. The engine copies it into a deployment once, when asked to seed the built-in sources, and that copy can be edited.
 
 ## Scaling and failure
 

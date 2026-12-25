@@ -15,8 +15,6 @@ its index from the catalogue, loads 1M rows (489 granules of 2048), runs the
 checks both the granules the index kept and the rows the query returns.
 """
 
-from __future__ import annotations
-
 import json
 from collections.abc import Iterator
 
@@ -199,6 +197,7 @@ def test_the_catalogue_index_prunes_for_the_documented_query(
     assert initial >= 400
     assert selected < initial // 10, f"{use_case} kept {selected} of {initial} granules"
     assert clickhouse.scalar(f"SELECT count() FROM {table} WHERE {where}") == expected
+    assert len(clickhouse.rows(f"SELECT k FROM {table} WHERE {where}")) == expected
 
 
 def test_the_vector_index_returns_the_same_top_k_as_brute_force(clickhouse):

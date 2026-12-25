@@ -33,7 +33,6 @@ from dfe_schemas.manifest import load_manifest
 from dfe_schemas.render import Renderer
 from tests.clickhouse_server import (
     ClickHouse,
-    ClickHouseError,
     start_clickhouse,
     stop_clickhouse,
 )
@@ -66,16 +65,13 @@ def _deploy(server: ClickHouse, database: str, *, skip: tuple[str, ...] = ("topi
     """The manifest applied in order, then all_sources the way dfe-engine builds it."""
     manifest = load_manifest(root=ROOT)
     renderer = Renderer(manifest, platform=Platform.SELF_HOSTED, data_database=database)
+    # Makes system.query_log, which the optional query archive reads.
+    server.run("SYSTEM FLUSH LOGS")
     for obj in manifest.objects:
         if obj.kind in skip:
             continue
-        try:
-            for statement in renderer.render(obj).statements:
-                server.run(statement)
-        except ClickHouseError:
-            # The engine skips an optional object the server will not take, so this does too.
-            if not obj.optional:
-                raise
+        for statement in renderer.render(obj).statements:
+            server.run(statement)
     server.run(f"CREATE TABLE {database}.syslog AS {database}.main")
     server.run(
         f"CREATE OR REPLACE TABLE {database}.all_sources (_timestamp_load DateTime64(3,'UTC'), "
@@ -183,7 +179,7 @@ def _insert_events(
 def _roll_up(server: ClickHouse, d1: str, d2: str) -> None:
     """Write the two days through the rollup views into both tables, as the views' refreshes do.
 
-    The SELECT is wrapped in a subquery: 26.3 refuses a parameterised view that
+    The SELECT is wrapped in a subquery: ClickHouse rejects a parameterised view that
     calls another as the direct source of an INSERT (code 46).
     """
     end = server.scalar(f"SELECT toString(toDate('{d2}') + 1)")
@@ -385,7 +381,7 @@ def test_the_daily_table_keeps_four_hundred_days(deployed):
 
 
 def test_the_reader_role_holds_select_over_both_tables(deployed):
-    """26.3 folds each table's own GRANT into the role's database-wide one, so either row counts."""
+    """ClickHouse folds each table's own GRANT into the role's database-wide one, so either row counts."""
     grants = deployed.rows(
         "SELECT ifNull(table, '*') AS table FROM system.grants "
         f"WHERE role_name = '{READER}' AND access_type = 'SELECT' AND database = '{DB}'"

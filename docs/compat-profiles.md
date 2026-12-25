@@ -7,7 +7,7 @@ A compatibility profile reads the header fields another platform, or an older DF
 | `dfe-legacy-2x` | `tags.event.category`, `tags.event.org_id`, `org_id` | `_source`, `_org_id` | - |
 | `elastic-agent` | `data_stream.dataset`, `data_stream.namespace` | `_source`, `_org_id` | `org-namespace` |
 
-`_source` comes from the category or the dataset through the `aliases` table. `_org_id` comes from `tags.event.org_id`, then `org_id`, or from the namespace once a source opts in.
+`_source` comes from the category or the dataset through the `aliases` table. `dfe-legacy-2x` takes `_org_id` from `tags.event.org_id`, then `org_id`. `elastic-agent` takes it from the namespace, on a source that opts in.
 
 DFE 2.1 wrote `unknown` where it had no org and `dfesystem` for its DLQ. Neither is a tenant, so both fall through to the default org instead of counting as a clamp violation. A 2.x receive time needs no row: the first hop stamps `_timestamp_received` itself, and the header reads `timestamp_received` and `received_at` after it.
 

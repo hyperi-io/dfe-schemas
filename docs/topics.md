@@ -1,6 +1,6 @@
 # Kafka topics (`topics/kafka.yaml`)
 
-`topics/kafka.yaml` is the one definition of the topic naming rule, the topic defaults, the bootstrap set and the rule that derives a deployment's full topic set. dfe-engine creates the bootstrap topics from it at boot, through the manifest, and nothing else creates them. When two components disagree about a topic, a tier ships without a topic its apps write to, and the failure surfaces as produce errors on the DLQ path.
+`topics/kafka.yaml` is the one definition of the topic naming rule, the topic defaults and the bootstrap set. dfe-engine creates the bootstrap topics from it at boot, through the manifest, and nothing else creates them. When two components disagree about a topic, a tier ships without a topic its apps write to, and the failure surfaces as produce errors on the DLQ path.
 
 A source's records arrive on `<source>_land`, before any transform. A source with a transform has a `<source>_load` topic as well, which the transform writes and the loader reads. `main` is the `_source` label of the landing table.
 
@@ -26,4 +26,4 @@ A deployment's full topic set is the bootstrap set plus a landing topic for ever
 
 The engine's Kafka user can create, alter and delete topics. Altering raises a partition count when a source's throughput grows and destroys no record.
 
-Where the engine manages topics, deleting a source removes the topics its deploys created and the records on them. Dropping a transform removes the `_load` topic once the transform has stopped and every record on it is read. dfe-infra grants the engine Delete on every topic, so its credential is worth protecting.
+Where the engine manages topics, deleting a source removes the topics its deploys created and the records on them. Dropping a transform removes the `_load` topic once the transform has stopped and every record on it is read. dfe-infra grants the engine Delete on every topic, so whoever holds its credential can delete any topic.

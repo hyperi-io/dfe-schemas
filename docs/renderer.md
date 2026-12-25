@@ -118,9 +118,12 @@ The calls a consumer makes:
 | Call | Returns |
 |---|---|
 | `Renderer(manifest, platform=..., data_database=..., default_ttl_days=..., broker_count=..., kafka_tiered_storage=...)` | A renderer bound to one deployment |
-| `render_table(spec)` | The CREATE TABLE for a table outside the manifest |
+| `Renderer.render(obj)` | The statements and checksum for one manifest object |
+| `TableDDL.load(platform=...).create_table(spec)` | The CREATE TABLE for a table outside the manifest |
 | `checksum(statements)` | The platform-free sha256 dfe-engine records |
 | `PlatformProbe` | The platform behind one connection, asked at most once |
+
+`platform` is self-hosted when a call leaves it out.
 
 The checksum leaves out the database's `ON CLUSTER` and `ENGINE`, a table's `Replicated` prefix and empty argument list, and the platform-only settings. One schema reads as one checksum on Cloud and self-hosted, so the applier's ledger answers "has this object changed" rather than "was it applied somewhere else". A `.sql` view's opening comment block is stripped first, so a reworded comment never reads as a changed view.
 

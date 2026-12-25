@@ -10,12 +10,7 @@ import pytest
 
 import dfe_schemas
 from dfe_schemas.clickhouse import Platform
-from dfe_schemas.deploy_defaults import (
-    DEFAULT_PROFILE_SETTINGS,
-    JSON_TABLE_SETTINGS,
-    SERVER_CONFIG,
-    json_table_settings,
-)
+from dfe_schemas.deploy_defaults import JSON_TABLE_SETTINGS, json_table_settings
 
 WRITE_MARKS = "write_marks_for_substreams_in_compact_parts"
 
@@ -37,17 +32,6 @@ def test_schemas_root_finds_the_trees():
     # The file name matches the table name: a file called default.yaml declaring
     # a table called main is how the engine ended up creating dfe.default.
     assert (root / "tables" / "core" / "main.yaml").is_file()
-
-
-def test_the_manifest_ships_beside_the_trees():
-    assert dfe_schemas.manifest_path().is_file()
-
-
-def test_deploy_defaults_shape():
-    assert DEFAULT_PROFILE_SETTINGS["async_insert"] == 1
-    assert DEFAULT_PROFILE_SETTINGS["wait_for_async_insert"] == 1
-    improvements = SERVER_CONFIG["access_control_improvements"]
-    assert improvements["select_from_system_db_requires_grant"] is True
 
 
 def test_the_json_merge_cap_is_a_positive_count():

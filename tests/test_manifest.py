@@ -48,14 +48,12 @@ objects:
   - id: db.data
     kind: database
     database: data
-    topology: resolved
     additive: false
     depends_on: []
   - id: data.alert_state
     kind: table
     database: data
     defines: tables/internal/alert_state
-    topology: resolved
     additive: true
     depends_on: [db.data]
 """
@@ -65,21 +63,6 @@ def test_the_shipped_manifest_loads(manifest):
     assert manifest.manifest_version == 1
     assert manifest.objects
     assert {obj.kind for obj in manifest.objects} <= set(KINDS)
-
-
-def test_every_id_is_unique(manifest):
-    ids = [obj.id for obj in manifest.objects]
-    assert len(ids) == len(set(ids))
-
-
-def test_every_dependency_is_declared_before_its_dependant(manifest):
-    seen: set[str] = set()
-    for obj in manifest.objects:
-        for dependency in obj.depends_on:
-            assert dependency in seen, (
-                f"{obj.id} depends on {dependency}, declared later or not at all"
-            )
-        seen.add(obj.id)
 
 
 def test_the_migration_ledger_comes_first(manifest):
@@ -113,13 +96,22 @@ def test_a_duplicate_id_is_refused(tmp_path):
     kind: table
     database: data
     defines: tables/internal/hunt_state
-    topology: resolved
     additive: true
     depends_on: [db.data]
 """
     )
     with pytest.raises(ManifestError, match="declared twice"):
         load_manifest(root=_write(tmp_path, body))
+
+
+def test_the_manifest_names_every_table_definition(manifest):
+    """Nothing else builds a table from its file, so an unnamed one would ship unread."""
+    shipped = {
+        path.relative_to(ROOT).with_suffix("").as_posix()
+        for path in (ROOT / "tables").rglob("*.yaml")
+    }
+    named = {obj.defines for obj in manifest.objects if obj.defines}
+    assert shipped == {name for name in named if name.startswith("tables/")}
 
 
 def test_a_forward_dependency_is_refused(tmp_path):

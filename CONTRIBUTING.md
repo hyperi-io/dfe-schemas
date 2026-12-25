@@ -20,11 +20,12 @@ package version - see [docs/meta-schema.md](docs/meta-schema.md).
 
 ### What this is
 
-The schema and DDL source of truth for the DFE suite -- every table, view, TTL,
+The schema and DDL source of truth for the DFE suite - every table, view, TTL,
 ClickHouse role, grant and Kafka bootstrap topic, plus the renderer. It ships as
 the PyPI package `dfe-schemas`. dfe-engine reads the trees out of the installed
-wheel unless `DFE_ENGINE_SCHEMAS_DIR` points elsewhere. Nothing here touches a
-database -- this repo supplies definitions and dfe-engine applies them.
+wheel unless `DFE_ENGINE_SCHEMAS_DIR` points elsewhere. This repo writes
+nothing to a database: it supplies definitions and dfe-engine applies them. The
+platform probe reads system tables through a client the caller passes.
 
 ### Where things live
 
@@ -45,7 +46,8 @@ The package modules, by the part on [docs/architecture.md](docs/architecture.md)
 
 | Module | What it owns |
 |--------|--------------|
-| `__init__.py` | `schemas_root()` and `manifest_path()`, the one path resolution |
+| `__init__.py` | `schemas_root()`, the one path resolution |
+| `_directives.py` | The column comment directives the renderer accepts |
 | `manifest.py` | Reads the manifest and rejects a bad one |
 | `loader.py` | Version trees, the two ways to declare a column, composition, the type registry, `quote_ident` |
 | `compat.py` | The compatibility profiles, each version handed out as a scalo.rules rule set |
@@ -55,7 +57,7 @@ The package modules, by the part on [docs/architecture.md](docs/architecture.md)
 | `render.py` | One object to statements, for one platform, with a checksum, and the one-DDL gate |
 | `topics.py` | The Kafka naming rule, defaults and bootstrap set |
 | `usage.py` | The names the usage views read and write, filled into their SQL |
-| `deploy_defaults.py` | The declared deployment defaults |
+| `deploy_defaults.py` | The settings a table with a JSON column carries |
 
 ### Commands that prove a change
 
@@ -82,30 +84,30 @@ Without docker those tests skip, and in CI they fail instead.
 
 | Don't | Do | Why |
 |-------|----|-----|
-| Trust `make render` to mean an index string is valid | Run `tests/test_tokenizers.py` | It checks every declared index tokenizer against the ones ClickHouse still accepts, which the renderer does not (`8934979`) |
-| Edit a published version entry | Add a new entry, as a complete snapshot | Consumers pin versions independently, so an in-place edit changes what an already-pinned consumer resolves. `generate_meta_schemas.py` refuses it |
+| Trust `make render` to mean an index string is valid | Run `tests/test_tokenizers.py` | The renderer takes any tokenizer name. The test checks each against a list read off `system.tokenizers`, so read it again on a version bump |
+| Edit a published version entry | Add a new entry, as a complete snapshot | Consumers pin versions independently, so an in-place edit changes what an already-pinned consumer resolves. `generate_meta_schemas.py` rejects it for a meta schema it generates, and review catches the rest |
 | Merge a table and expect a deployment to get it | Release the wheel, raise the floor in dfe-engine, relock, release the engine | Nothing reads this repo directly. The engine image ships the wheel its lock pins, so the engine release is what puts an object in front of a deployment |
-| Wrap an `ORDER BY` key in `Nullable` | Leave it bare, or mark it `not_null` | `_sorting_key` refuses a Nullable key rather than dropping it. JSON inside Nullable is a different case: ClickHouse 24.8 refused it, code 43 (`2f28227`), but 26.3.32.14 creates and fills a `Nullable(JSON)` column |
-| Point `PY` at a bare `python` | Leave it at `uv run python`, or name an interpreter with dfe-engine installed | A bare `python` is absent on a stock Linux box (`6c79570`) |
+| Wrap an `ORDER BY` key in `Nullable` | Leave it bare, or mark it `not_null` | `_sorting_key` rejects a Nullable key rather than dropping it. A `Nullable(JSON)` column is fine on a current ClickHouse |
+| Point `PY` at a bare `python` | Leave it at `uv run python`, or name an interpreter with dfe-engine installed | A bare `python` is absent on a stock Linux box |
 
 The invariants below are checks, not conventions. Without each one, the failure looks like success.
 
 - A duplicate object id is rejected: two definitions claiming one name means whichever applies second wins.
-- A dependency that is unknown or declared later is rejected: a view over a table that does not exist yet fails on a fresh cluster and succeeds on every re-run, the worst failure a bootstrap can have.
+- A dependency that is unknown or declared later is rejected: a view over a table that doesn't exist yet fails on a fresh cluster and succeeds on every re-run, the worst failure a bootstrap can have.
 - A Nullable `ORDER BY` key is rejected rather than dropped. ClickHouse rejects one unless `allow_nullable_key` is on.
 - A TTL over an absent column is rejected, because the table would keep every row forever. `ttl_only_drop_parts` is 1 when every TTL column appears in the partition expression, else 0: it waits for every row in a part to expire, so an unaligned table takes the row-level delete instead.
 - A refreshable materialised view renders `APPEND` and an `EVERY` or `AFTER` schedule, and nothing else. Without `APPEND` each refresh swaps the target for its result and drops every day the source no longer holds. A `SETTINGS all_replicas = 1` would run every refresh on every replica, where the Replicated database hands each one to a single replica.
-- A `${name}` placeholder in a view with no value in `dfe_schemas.usage.SQL_VALUES` is rejected, so the names the usage views read cannot drift from the ones the engine imports.
-- A role is created before its quota, because ClickHouse rejects a quota naming a role that does not exist yet, and that shows up against a cluster where the role was not present.
-- In a CREATE TABLE the database, table, column and index names go through `quote_ident`, which rejects a backtick, quote, parenthesis, semicolon, backslash or whitespace. Everything shipped here is committed, so this catches an edit rather than an attack, but such a name would end the statement early and start another one.
+- A `${name}` placeholder in a view with no value in `dfe_schemas.usage.SQL_VALUES` is rejected, so the names the usage views read can't drift from the ones the engine imports.
+- A role is created before its quota, because ClickHouse rejects a quota naming a role that doesn't exist yet, and that shows up against a cluster where the role was not present.
+- In a CREATE TABLE the database, table and column names, and the index names built from a column, go through `quote_ident`. It rejects a backtick, quote, parenthesis, semicolon, backslash or whitespace, because a backtick or semicolon ends the statement early and starts another one. The definition's raw clauses go in as written ([docs/architecture.md](docs/architecture.md#design-considerations) lists them).
 
-Every rendered statement converges. An `IF NOT EXISTS` creates and an `ALTER` re-asserts mutable state, so an edit reaches an object that exists.
+Every rendered statement can run twice. An edit reaches a view, a role, a settings profile or a quota that exists, because those are replaced or altered. A table and a materialised view render as `CREATE ... IF NOT EXISTS`, which leaves one that exists alone. [docs/manifest.md](docs/manifest.md) says what dfe-engine changes on a live table.
 
 ### Where this sits
 
 The edges below are the ones `dfe-infra/suite.yaml` declares
-(`dfe-stack suite --producer dfe-schemas`). Nothing in the suite feeds this repo
--- it declares no inbound edges and the package has one runtime dependency,
+(`dfe-stack suite --producer dfe-schemas`). Nothing in the suite feeds this repo:
+it declares no inbound edges and the package has one runtime dependency,
 `ruamel.yaml`.
 
 | Repo | Kind | Mechanism, outbound |
@@ -114,6 +116,6 @@ The edges below are the ones `dfe-infra/suite.yaml` declares
 | dfe-infra | `version-pin`, lockstep | `versions.yaml` records this wheel's version, tagged with the stack release |
 
 dfe-deploy pins no dfe-schemas version: the wheel rides inside the engine image.
-`make validate` needing dfe-engine is deliberately not an edge -- that cycle is
+`make validate` needing dfe-engine is deliberately not an edge: that cycle is
 why `dfe_schemas/loader.py` exists. dfe-loader reads the deployed ClickHouse
 schema from `system.columns`, never this YAML.

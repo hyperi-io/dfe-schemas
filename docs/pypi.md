@@ -11,7 +11,7 @@ It ships the schema trees as package data, with the renderer that turns them int
 - `PlatformProbe`, which tells ClickHouse Cloud from self-hosted on a live connection, and its `require_replication()` rejects a self-hosted server with no Keeper.
 - A per-object checksum, the same on every platform, so an applier can tell what changed.
 - Kafka bootstrap topics with their replication clamped to the deployment's broker count.
-- The ClickHouse role and grant catalogue, and the ClickHouse server and profile settings a DFE deployment is meant to set.
+- The ClickHouse role and grant catalogue.
 - The registries of table engines, column types and default field maps that dfe-engine validates source definitions against.
 
 ```console

@@ -13,8 +13,7 @@ The storage wrapper and the ``exact_match`` index must agree. These tests pin th
 ``high`` and ``unknown`` get neither -- and pin the refusal when a column
 declares the two against each other.
 
-Every rendered type and index string below was accepted by a live ClickHouse
-26.3.32.14 server.
+ClickHouse accepts every type and index string below.
 """
 
 from __future__ import annotations
@@ -141,7 +140,7 @@ def test_only_low_wraps_the_column_in_lowcardinality(registry, declared, expecte
 
 
 # What `cardinality: low` renders on each primitive, None where it is refused. A default
-# ClickHouse 26.3 creates LowCardinality over String, FixedString and UUID, and refuses
+# ClickHouse creates LowCardinality over String, FixedString and UUID, and refuses
 # Int64, Float64, Date, Enum8 and IPv6 with code 455.
 _LOW_BY_PRIMITIVE = {
     "boolean": None,
@@ -281,7 +280,7 @@ def test_the_rendered_ddl_wraps_only_the_low_column(rendered_fixture):
 
 
 def test_the_rendered_ddl_indexes_only_the_low_column_exactly(rendered_fixture):
-    """set(0) prunes nothing on a Nullable column on 26.3, so that one takes the bloom filter."""
+    """set(0) prunes nothing on a Nullable column, so that one takes the bloom filter."""
     assert "TYPE set(0)" in _index_line(rendered_fixture, "bounded")
     assert "TYPE bloom_filter" in _index_line(rendered_fixture, "bounded_nullable")
     assert "TYPE bloom_filter" in _index_line(rendered_fixture, "unbounded")

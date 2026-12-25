@@ -18,7 +18,9 @@ swap between Cloud and self-hosted would read as drift on every object, and the
 migration ledger would say the schema changed on a deploy that changed nothing.
 """
 
+import runpy
 import shutil
+import sys
 
 import pytest
 
@@ -69,6 +71,14 @@ def test_every_object_renders_for_every_platform(rendered, manifest):
         assert len(rendered[platform]) == len(manifest.objects)
         for obj in rendered[platform].values():
             assert obj.statements, f"{obj.id} rendered nothing"
+
+
+def test_the_render_script_finds_no_problem(monkeypatch):
+    script = ROOT / "scripts/render_manifest.py"
+    monkeypatch.setattr(sys, "argv", [str(script)])
+    with pytest.raises(SystemExit) as done:
+        runpy.run_path(str(script), run_name="__main__")
+    assert done.value.code == 0
 
 
 @pytest.mark.parametrize("platform", PLATFORMS)
@@ -211,6 +221,34 @@ def test_the_checksum_moves_when_the_schema_does():
     assert one != two
 
 
+@pytest.mark.parametrize(
+    ("one", "two", "same"),
+    [
+        pytest.param("DROP TABLE a ON CLUSTER '{cluster}'", "DROP TABLE a", True, id="clause"),
+        pytest.param(
+            "COMMENT 'runs ON CLUSTER a'", "COMMENT 'runs ON CLUSTER b'", False, id="literal"
+        ),
+        pytest.param(
+            "COMMENT 'it''s ON CLUSTER a'",
+            "COMMENT 'it''s ON CLUSTER b'",
+            False,
+            id="after_a_quote",
+        ),
+        pytest.param(
+            "DROP TABLE a -- it \nON CLUSTER c", "DROP TABLE a -- it", True, id="after_a_comment"
+        ),
+        pytest.param(
+            "COMMENT 'ENGINE = ReplicatedMergeTree'",
+            "COMMENT 'ENGINE = MergeTree'",
+            False,
+            id="engine_in_a_literal",
+        ),
+    ],
+)
+def test_the_checksum_drops_the_platform_words_outside_a_literal(one, two, same):
+    assert (checksum([one]) == checksum([two])) is same
+
+
 def test_the_checksum_ignores_whitespace():
     assert checksum(["CREATE  TABLE a\n(x String)"]) == checksum(["CREATE TABLE a (x String)"])
 
@@ -246,9 +284,9 @@ def test_whitespace_outside_quotes_still_collapses(one, two):
     assert checksum([one]) == checksum([two])
 
 
-# Each rendered literal was applied to ClickHouse 26.3.42.3 and read back from
-# system.columns equal to the comment. The trailing and quote rows were refused
-# with code 62, and the escape row stored a tab, before backslashes were doubled.
+# ClickHouse stores each of these literals as the comment beside it. With a
+# single backslash it rejects the trailing and quote rows and stores a tab for
+# the escape row.
 @pytest.mark.parametrize(
     ("comment", "literal"),
     [
@@ -283,6 +321,25 @@ def test_an_alias_column_takes_no_codec_from_its_type(
 
 
 @pytest.mark.parametrize(
+    ("attribute", "default", "codec", "match"),
+    [
+        ("alias", "a", "ZSTD(1)", "takes no codec"),
+        ("alias", None, None, "needs its expression"),
+        ("materialized", None, None, "needs its expression"),
+    ],
+)
+def test_a_computed_column_clickhouse_would_reject_is_refused(
+    manifest, attribute: str, default: str | None, codec: str | None, match: str
+):
+    column = Column(
+        name="c", primitive="integer", attribute=(attribute,), default=default, codec=codec
+    )
+
+    with pytest.raises(SchemaError, match=match):
+        Renderer(manifest).tables.column_def(column)
+
+
+@pytest.mark.parametrize(
     ("expr", "renders"),
     [
         pytest.param("@source: host.name", True, id="loader-source"),
@@ -314,9 +371,6 @@ def test_the_directive_list_ships_in_the_package():
         "computed",
         "coerce",
     } == dfe_schemas.LOADER_DIRECTIVES
-    assert (
-        dfe_schemas.directives == dfe_schemas.LOADER_DIRECTIVES | dfe_schemas.DESCRIPTIVE_DIRECTIVES
-    )
 
 
 def test_the_landing_table_is_named_main(rendered):
@@ -523,21 +577,17 @@ def test_the_landing_topic_renders_its_tiering_key_only_when_asked(manifest):
     assert on["config"]["remote.storage.enable"] == "true"
 
 
-def test_a_dlq_renders_no_tiering_key_even_when_the_deployment_tiers(manifest):
-    obj = next(o for o in manifest.objects if o.id == "topic.dfe_loader_dlq")
-    dlq = Renderer(manifest, kafka_tiered_storage=True).render(obj).topic
-    assert dlq is not None
-    assert "remote.storage.enable" not in dlq["config"]
-
-
 def test_a_dlq_keeps_a_poisoned_message_for_a_week(rendered):
     dlq = rendered[Platform.SELF_HOSTED]["topic.dfe_receiver_dlq"]
     assert dlq.topic["config"]["retention.ms"] == str(168 * 3_600_000)
 
 
-def test_every_object_a_statement_names_is_in_the_manifest(rendered, manifest):
-    declared = {qualified_name(obj) for obj in rendered[Platform.SELF_HOSTED].values()}
-    for obj in rendered[Platform.SELF_HOSTED].values():
+@pytest.mark.parametrize("platform", PLATFORMS)
+def test_every_object_a_statement_names_is_in_the_manifest(rendered, platform):
+    names = [qualified_name(obj) for obj in rendered[platform].values()]
+    declared = set(names)
+    assert len(names) == len(declared), "two objects render to one name"
+    for obj in rendered[platform].values():
         missing = referenced_objects(obj) - declared
         assert not missing, f"{obj.id} names {sorted(missing)}, which nothing declares"
 

@@ -25,6 +25,7 @@ changed" rather than "was it applied somewhere else".
 import hashlib
 import re
 from dataclasses import dataclass, replace
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -66,7 +67,6 @@ __all__ = [
     "one_ddl_violations",
     "qualified_name",
     "referenced_objects",
-    "render_table",
     "split_use_case",
 ]
 
@@ -74,9 +74,8 @@ __all__ = [
 def _index_name(column: str, suffix: str | None = None) -> str:
     """Quote an index name.
 
-    A bare name on a column carrying a hyphen or a slash --
-    `fortinet_firewall_app-type` -- parsed as `idx_fortinet_firewall_app` and
-    then choked on the rest.
+    Unquoted, ClickHouse reads `idx_fortinet_firewall_app-type` only up to the
+    hyphen and rejects the rest.
     """
     stem = f"idx_{column}" if suffix is None else f"idx_{column}_{suffix}"
     return quote_ident(stem, what="index name")
@@ -231,13 +230,27 @@ def checksum(statements: tuple[str, ...] | list[str]) -> str:
     platform_settings = _platform_settings_re()
     normalised = []
     for statement in statements:
-        text = _ON_CLUSTER_RE.sub("", statement)
+        text = _sub_code(_ON_CLUSTER_RE, "", statement)
         if text.lstrip().upper().startswith("CREATE DATABASE"):
-            text = _DATABASE_ENGINE_RE.sub("", text)
-        text = _ENGINE_RE.sub(r"ENGINE = \1", text)
-        text = platform_settings.sub("", text)
+            text = _sub_code(_DATABASE_ENGINE_RE, "", text)
+        text = _sub_code(_ENGINE_RE, r"ENGINE = \1", text)
+        text = _sub_code(platform_settings, "", text)
         normalised.append(_collapse_whitespace(text))
     return hashlib.sha256("\n".join(normalised).encode("utf-8")).hexdigest()
+
+
+def _sub_code(pattern: re.Pattern[str], replacement: str, text: str) -> str:
+    """``pattern.sub`` that leaves a match inside a literal, quoted name or comment alone."""
+    verbatim = [span.span() for span in _VERBATIM_RE.finditer(text)]
+
+    def substitute(match: re.Match[str]) -> str:
+        # A match can open on whitespace that belongs to the comment before it.
+        word = match.start() + len(match.group()) - len(match.group().lstrip())
+        if any(start < word < end for start, end in verbatim):
+            return match.group()
+        return match.expand(replacement)
+
+    return pattern.sub(substitute, text)
 
 
 def _collapse_whitespace(text: str) -> str:
@@ -546,18 +559,33 @@ class TableDDL:
         return body
 
     def column_def(self, column: Column) -> str:
-        """One column's definition: name, type, default, comment and codec."""
+        """One column's definition: name, type, default, comment and codec.
+
+        Raises:
+            SchemaError: A computed column has no expression, an alias has a
+                codec, or the expr names an unknown directive.
+        """
         resolved = self._registry.resolve(column)
         parts = [quote_ident(column.name, what="column name"), resolved.ch_type]
         codec = resolved.codec
 
+        alias = "alias" in column.attribute
+        if alias and column.codec:
+            raise SchemaError(
+                f"column {column.name!r}: an alias stores nothing, so it takes no codec"
+            )
+        if not column.default and (alias or "materialized" in column.attribute):
+            raise SchemaError(
+                f"column {column.name!r}: a materialized or alias column needs its expression, "
+                "in 'default' or a table column's 'materialized'"
+            )
+
         if column.default:
             if "materialized" in column.attribute:
                 parts.append(f"MATERIALIZED {column.default}")
-            elif "alias" in column.attribute:
+            elif alias:
                 parts.append(f"ALIAS {column.default}")
-                # An alias stores nothing, and ClickHouse rejects a codec on it.
-                codec = column.codec
+                codec = None
             else:
                 parts.append(f"DEFAULT {column.default}")
 
@@ -669,7 +697,7 @@ class TableDDL:
 
 
 def _ttl_expression(column: str, ch_type: str, days: int) -> str:
-    """One column's TTL. A Date takes no ``>= 0`` guard: 26.3 refuses Date >= UInt8 (code 43)."""
+    """One column's TTL. A Date takes no ``>= 0`` guard: ClickHouse rejects Date >= UInt8 (code 43)."""
     name = _bare_or_quoted(column, what="TTL column")
     if ch_type in _DATE_TYPES:
         return f"{name} + INTERVAL {days} DAY DELETE"
@@ -678,20 +706,6 @@ def _ttl_expression(column: str, ch_type: str, days: int) -> str:
 
 def _target(database: str, name: str) -> str:
     return f"{quote_ident(database, what='database')}.{quote_ident(name, what='table name')}"
-
-
-def render_table(
-    spec: TableSpec, *, platform: Platform = Platform.SELF_HOSTED, root: Path | None = None
-) -> str:
-    """Render one table's CREATE TABLE IF NOT EXISTS, without a trailing semicolon.
-
-    For a table that is not a manifest object, such as a dfe-engine source
-    table. It renders through the same :class:`TableDDL` the manifest uses.
-
-    Raises:
-        SchemaError: A clause or column cannot render.
-    """
-    return TableDDL.load(platform=platform, root=root).create_table(spec)
 
 
 class Renderer:
@@ -934,19 +948,19 @@ class Renderer:
         grant = f"GRANT SELECT ON {database}.{name} TO {reader}"
         return self._finish(obj, name, [statement.strip(), grant], database=database)
 
+    @cached_property
+    def _role_catalogue(self) -> dict[str, Any]:
+        """Read once per renderer, because every view and role needs it."""
+        return load_version_entry(self._root / "roles" / "clickhouse.yaml", require_columns=False)
+
     def _view_reader_role(self) -> str:
-        catalogue = load_version_entry(
-            self._root / "roles" / "clickhouse.yaml", require_columns=False
-        )
-        return catalogue["view_reader_role"]
+        return self._role_catalogue["view_reader_role"]
 
     # -- roles ---------------------------------------------------------------
 
     def _render_role(self, obj: ManifestObject) -> RenderedObject:
         database = self._database(obj)
-        catalogue = load_version_entry(
-            self._root / "roles" / "clickhouse.yaml", require_columns=False
-        )
+        catalogue = self._role_catalogue
         section = self._required(obj, "section")
         if section == "tenant":
             name, statements = self._render_tenant(catalogue)

@@ -177,6 +177,12 @@ def _exact_column(raw: dict[str, Any], source: Path, json_paths: int) -> Column:
     if not name or not ch_type:
         raise SchemaError(f"column needs both 'name' and 'ch_type' in {source}: {raw!r}")
     _reject_index(raw, source=source, name=name)
+    unread = [key for key in ("use_case", "attribute", "expr") if key in raw]
+    if unread:
+        raise SchemaError(
+            f"column {name!r} in {source} has an exact 'ch_type', so nothing reads "
+            f"{', '.join(map(repr, unread))}"
+        )
 
     attribute: list[str] = []
     default = raw.get("default")

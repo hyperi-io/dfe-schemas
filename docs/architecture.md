@@ -105,7 +105,7 @@ flowchart LR
 4. **dfe-engine** reads the pinned wheel at boot, takes the schema lock, and compares each checksum with `dfe.schema_migrations` and the live server. It applies what is absent or additively changed and records the dfe-schemas version each object came from.
 5. **dfe-loader** reads the deployed columns from ClickHouse's `system.columns`, never from this repo.
 
-A change to a table, view, role or topic reaches a deployment through an engine release: the engine image ships the wheel its `uv.lock` pins, and nothing reads this repository directly. A deployment that sets `DFE_ENGINE_SCHEMAS_DIR` reads its copy of the trees instead. A change to the catalogue's `detect` blocks reaches one through a dfe-transform-elastic release, which builds its marker table from the wheel version it pins.
+A change to a table, view, role or topic reaches a deployment through an engine release: the engine image ships the wheel its `uv.lock` pins, and nothing reads this repository directly. A deployment that sets `DFE_ENGINE_SCHEMAS_DIR` to a whole tree (`common-header/` and `manifest.yaml`) reads that one instead. A partial tree overrides the common-header profiles and registries it holds. A change to the catalogue's `detect` blocks reaches one through a dfe-transform-elastic release, which builds its marker table from the wheel version it pins.
 
 ## Components
 

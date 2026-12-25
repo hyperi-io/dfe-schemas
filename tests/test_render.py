@@ -227,9 +227,15 @@ def test_the_checksum_moves_when_the_schema_does():
         pytest.param(
             "DROP TABLE a -- it \nON CLUSTER c", "DROP TABLE a -- it", True, id="after_a_comment"
         ),
+        pytest.param(
+            "COMMENT 'ENGINE = ReplicatedMergeTree'",
+            "COMMENT 'ENGINE = MergeTree'",
+            False,
+            id="engine_in_a_literal",
+        ),
     ],
 )
-def test_the_checksum_ignores_the_on_cluster_clause_alone(one, two, same):
+def test_the_checksum_drops_the_platform_words_outside_a_literal(one, two, same):
     assert (checksum([one]) == checksum([two])) is same
 
 
@@ -566,11 +572,12 @@ def test_a_dlq_keeps_a_poisoned_message_for_a_week(rendered):
     assert dlq.topic["config"]["retention.ms"] == str(168 * 3_600_000)
 
 
-def test_every_object_a_statement_names_is_in_the_manifest(rendered, manifest):
-    names = [qualified_name(obj) for obj in rendered[Platform.SELF_HOSTED].values()]
+@pytest.mark.parametrize("platform", PLATFORMS)
+def test_every_object_a_statement_names_is_in_the_manifest(rendered, platform):
+    names = [qualified_name(obj) for obj in rendered[platform].values()]
     declared = set(names)
     assert len(names) == len(declared), "two objects render to one name"
-    for obj in rendered[Platform.SELF_HOSTED].values():
+    for obj in rendered[platform].values():
         missing = referenced_objects(obj) - declared
         assert not missing, f"{obj.id} names {sorted(missing)}, which nothing declares"
 

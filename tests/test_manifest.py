@@ -104,6 +104,16 @@ def test_a_duplicate_id_is_refused(tmp_path):
         load_manifest(root=_write(tmp_path, body))
 
 
+def test_the_manifest_names_every_table_definition(manifest):
+    """Nothing else builds a table from its file, so an unnamed one would ship unread."""
+    shipped = {
+        path.relative_to(ROOT).with_suffix("").as_posix()
+        for path in (ROOT / "tables").rglob("*.yaml")
+    }
+    named = {obj.defines for obj in manifest.objects if obj.defines}
+    assert shipped == {name for name in named if name.startswith("tables/")}
+
+
 def test_a_forward_dependency_is_refused(tmp_path):
     body = _MINIMAL.replace("depends_on: [db.data]", "depends_on: [data.later]")
     with pytest.raises(ManifestError, match="not declared before it"):

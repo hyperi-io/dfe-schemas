@@ -20,7 +20,7 @@ CREATE DATABASE IF NOT EXISTS dfe ON CLUSTER '{cluster}'
 ENGINE = Replicated('/clickhouse/databases/dfe', '{shard}', '{replica}')
 ```
 
-Inside a Replicated database ClickHouse rejects `ON CLUSTER` on a table outright (code 80), so nothing else may have it. It rejects a Keeper path and replica name written into the engine as well (code 36, or 80 when the path names no macros). `scripts/render_manifest.py` and `tests/test_render.py` fail the build on any table that stores rows without a `Replicated*` engine, any table naming a Keeper path, and any other statement carrying `ON CLUSTER`.
+Inside a Replicated database ClickHouse rejects `ON CLUSTER` on a table outright (code 80), so nothing else may have it. It rejects a Keeper path and replica name written into the engine as well (code 36, or 80 when the path names no macros). `tests/test_render.py` fails the build on any table that stores rows without a `Replicated*` engine, any table naming a Keeper path, and any other statement carrying `ON CLUSTER`.
 
 Self-hosted ClickHouse therefore needs Keeper (embedded `keeper_server` on a single node, an ensemble on a cluster), the `{cluster}`, `{shard}` and `{replica}` macros, and a `remote_servers` cluster that `{cluster}` names. A single node declares a cluster of one. Keeper's data lives on the same persistent volume as ClickHouse's: lose one without the other and every replicated table goes read-only until `SYSTEM RESTORE REPLICA`.
 

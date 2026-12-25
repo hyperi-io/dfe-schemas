@@ -42,7 +42,7 @@ From a clone, `make render` renders every object on every platform with nothing 
 
 ## Configuration
 
-The package reads its shipped trees unless a caller passes `load_manifest(root=...)`. `DFE_ENGINE_SCHEMAS_DIR` is a dfe-engine setting that points the engine at a directory you supply, holding the profiles you override and nothing else. The shipped files are read-only defaults. The wheel's semver is the one version this package has. dfe-infra's `versions.yaml` records that wheel version per stack, and dfe-engine pins it as a floor.
+The package reads its shipped trees unless a caller passes `load_manifest(root=...)`. `DFE_ENGINE_SCHEMAS_DIR` is a dfe-engine setting that points the engine at a directory you supply, holding the profiles you override and nothing else. A directory with a `manifest.yaml` as well replaces the shipped trees. The shipped files are read-only defaults. The wheel's semver is the one version this package has. dfe-infra's `versions.yaml` records that wheel version per stack, and dfe-engine pins it as a floor.
 
 ## Adding a table
 

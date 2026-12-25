@@ -268,22 +268,35 @@ def test_the_ecs_meta_schema_indexes_nothing_and_keeps_its_mapping_comments():
 @pytest.mark.parametrize(
     ("column", "refused"),
     [
-        pytest.param(
-            "- {name: _raw, type: text, use_case: substring_search}", False, id="use_case"
-        ),
-        pytest.param("- {name: _raw, type: text}", False, id="no_index"),
-        pytest.param("- {name: _raw, type: text, index: exact_match}", True, id="index_word"),
+        pytest.param("- {name: _raw, type: text, use_case: substring_search}", None, id="use_case"),
+        pytest.param("- {name: _raw, type: text}", None, id="no_index"),
+        pytest.param("- {name: _raw, type: text, index: exact_match}", "index", id="index_word"),
         pytest.param(
             '- {name: _raw, type: text, use_case: substring_search, index: "text() GRANULARITY 64"}',
-            True,
+            "index",
             id="index_beside_use_case",
         ),
-        pytest.param("- {name: _raw, ch_type: String}", False, id="exact_type"),
-        pytest.param("- {name: _raw, ch_type: String, index: minmax}", True, id="exact_type_index"),
+        pytest.param("- {name: _raw, ch_type: String}", None, id="exact_type"),
+        pytest.param(
+            "- {name: _raw, ch_type: String, index: minmax}", "index", id="exact_type_index"
+        ),
+        pytest.param(
+            "- {name: _raw, ch_type: String, use_case: exact_match}",
+            "use_case",
+            id="exact_type_use_case",
+        ),
+        pytest.param(
+            "- {name: _raw, ch_type: String, attribute: [alias]}",
+            "attribute",
+            id="exact_type_attribute",
+        ),
+        pytest.param(
+            "- {name: _raw, ch_type: String, expr: '@source: raw'}", "expr", id="exact_type_expr"
+        ),
     ],
 )
-def test_a_per_column_index_key_is_refused_by_name(tmp_path, column, refused):
-    """Nothing reads `index:` on a column, so keeping it silently reads as config and behaves as a comment."""
+def test_a_column_key_nothing_reads_is_refused_by_name(tmp_path, column, refused):
+    """A key no loader reads looks like config and behaves as a comment."""
     path = tmp_path / "header.yaml"
     path.write_text(
         'current: "1.0.0"\nversions:\n  "1.0.0":\n    columns:\n      ' + column + "\n",
@@ -291,7 +304,7 @@ def test_a_per_column_index_key_is_refused_by_name(tmp_path, column, refused):
     )
 
     if refused:
-        with pytest.raises(SchemaError, match=r"column '_raw'.*'index'"):
+        with pytest.raises(SchemaError, match=rf"column '_raw'.*'{refused}'"):
             load_columns(path)
     else:
         assert [c.name for c in load_columns(path)] == ["_raw"]

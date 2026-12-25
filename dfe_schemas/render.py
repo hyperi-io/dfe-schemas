@@ -113,7 +113,7 @@ def split_use_case(declared: str | None) -> tuple[str | None, int | None]:
     return match.group("name"), int(arg) if arg else None
 
 
-_ON_CLUSTER_RE = re.compile(r"\s+(ON) CLUSTER\s+\S+")
+_ON_CLUSTER_RE = re.compile(r"\s+ON CLUSTER\s+\S+")
 # A database's engine: the Replicated database a self-hosted server gets.
 _DATABASE_ENGINE_RE = re.compile(r"\s+ENGINE\s*=\s*Replicated\([^)]*\)")
 # A table's engine with the Replicated prefix and any empty argument list out,
@@ -230,24 +230,27 @@ def checksum(statements: tuple[str, ...] | list[str]) -> str:
     platform_settings = _platform_settings_re()
     normalised = []
     for statement in statements:
-        text = _drop_on_cluster(statement)
+        text = _sub_code(_ON_CLUSTER_RE, "", statement)
         if text.lstrip().upper().startswith("CREATE DATABASE"):
-            text = _DATABASE_ENGINE_RE.sub("", text)
-        text = _ENGINE_RE.sub(r"ENGINE = \1", text)
-        text = platform_settings.sub("", text)
+            text = _sub_code(_DATABASE_ENGINE_RE, "", text)
+        text = _sub_code(_ENGINE_RE, r"ENGINE = \1", text)
+        text = _sub_code(platform_settings, "", text)
         normalised.append(_collapse_whitespace(text))
     return hashlib.sha256("\n".join(normalised).encode("utf-8")).hexdigest()
 
 
-def _drop_on_cluster(text: str) -> str:
-    """Drop each ON CLUSTER clause, keeping the words inside a literal, name or comment."""
+def _sub_code(pattern: re.Pattern[str], replacement: str, text: str) -> str:
+    """``pattern.sub`` that leaves a match inside a literal, quoted name or comment alone."""
     verbatim = [span.span() for span in _VERBATIM_RE.finditer(text)]
 
-    def drop(match: re.Match[str]) -> str:
-        quoted = any(start < match.start(1) < end for start, end in verbatim)
-        return match.group() if quoted else ""
+    def substitute(match: re.Match[str]) -> str:
+        # A match can open on whitespace that belongs to the comment before it.
+        word = match.start() + len(match.group()) - len(match.group().lstrip())
+        if any(start < word < end for start, end in verbatim):
+            return match.group()
+        return match.expand(replacement)
 
-    return _ON_CLUSTER_RE.sub(drop, text)
+    return pattern.sub(substitute, text)
 
 
 def _collapse_whitespace(text: str) -> str:

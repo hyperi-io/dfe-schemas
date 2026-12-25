@@ -218,7 +218,15 @@ def test_the_checksum_moves_when_the_schema_does():
         pytest.param(
             "COMMENT 'runs ON CLUSTER a'", "COMMENT 'runs ON CLUSTER b'", False, id="literal"
         ),
-        pytest.param("COMMENT 'it''s ON CLUSTER a'", "COMMENT 'it''s'", False, id="after_a_quote"),
+        pytest.param(
+            "COMMENT 'it''s ON CLUSTER a'",
+            "COMMENT 'it''s ON CLUSTER b'",
+            False,
+            id="after_a_quote",
+        ),
+        pytest.param(
+            "DROP TABLE a -- it \nON CLUSTER c", "DROP TABLE a -- it", True, id="after_a_comment"
+        ),
     ],
 )
 def test_the_checksum_ignores_the_on_cluster_clause_alone(one, two, same):

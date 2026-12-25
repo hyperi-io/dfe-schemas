@@ -13,6 +13,8 @@ message is on, and the failure shows up as a loader that reads an empty topic
 while the receiver writes a full one.
 """
 
+import hashlib
+import json
 import re
 
 import pytest
@@ -34,6 +36,11 @@ PUBLISHED = {
     "1.0.0": (_LAND, _DLQ),
     "1.1.0": (_LAND_TIERED, _DLQ),
     "1.1.1": (_LAND_TIERED, _DLQ),
+}
+ENTRY_DIGESTS = {
+    "1.0.0": "e6b28b6b455b61e0aaf91ed4d252591d4a0f4c00811b3701511344e9a7291db0",
+    "1.1.0": "19bfe7b7dfcc3c94258b3f439f7ebc739599afae88c35acdccaf2f056053b263",
+    "1.1.1": "62b7a4a2d68fa0e3e5bdd617d549eca9ed7b7e687fd3768483b22f8cbc55f5a2",
 }
 
 
@@ -74,8 +81,14 @@ def test_a_dlq_gets_one_partition(policy):
     assert dlq.partitions == 1
 
 
-def test_every_published_version_is_still_in_the_file():
-    assert set(YAML(typ="safe").load(KAFKA)["versions"]) == set(PUBLISHED)
+def test_no_published_entry_changes_or_leaves_the_file():
+    """A consumer pins an entry by version, so a change goes in a new one."""
+    entries = YAML(typ="safe").load(KAFKA)["versions"]
+    digests = {
+        version: hashlib.sha256(json.dumps(entry, sort_keys=True).encode("utf-8")).hexdigest()
+        for version, entry in entries.items()
+    }
+    assert digests == ENTRY_DIGESTS
 
 
 @pytest.mark.parametrize("version", PUBLISHED)
@@ -86,7 +99,8 @@ def test_a_published_entry_renders_what_it_was_published_with(tmp_path, version)
     (tmp_path / "topics" / "kafka.yaml").write_text(pinned, encoding="utf-8")
 
     policy = load_topic_policy(root=tmp_path)
-    specs = policy.bootstrap_specs(broker_count=3, kafka_tiered_storage=True)
+    # More brokers than any entry's replication factor, so none is clamped.
+    specs = policy.bootstrap_specs(broker_count=99, kafka_tiered_storage=True)
 
     names = (policy.landing_topic("okta"), policy.transformed_topic("okta"))
     assert names == ("okta_land", "okta_load")

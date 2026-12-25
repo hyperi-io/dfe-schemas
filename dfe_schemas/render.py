@@ -114,7 +114,7 @@ def split_use_case(declared: str | None) -> tuple[str | None, int | None]:
     return match.group("name"), int(arg) if arg else None
 
 
-_ON_CLUSTER_RE = re.compile(r"\s+ON CLUSTER\s+\S+")
+_ON_CLUSTER_RE = re.compile(r"\s+(ON) CLUSTER\s+\S+")
 # A database's engine: the Replicated database a self-hosted server gets.
 _DATABASE_ENGINE_RE = re.compile(r"\s+ENGINE\s*=\s*Replicated\([^)]*\)")
 # A table's engine with the Replicated prefix and any empty argument list out,
@@ -245,7 +245,7 @@ def _drop_on_cluster(text: str) -> str:
     verbatim = [span.span() for span in _VERBATIM_RE.finditer(text)]
 
     def drop(match: re.Match[str]) -> str:
-        quoted = any(start < match.start() < end for start, end in verbatim)
+        quoted = any(start < match.start(1) < end for start, end in verbatim)
         return match.group() if quoted else ""
 
     return _ON_CLUSTER_RE.sub(drop, text)

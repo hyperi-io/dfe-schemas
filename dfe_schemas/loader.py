@@ -218,6 +218,12 @@ def _primitive_column(raw: dict[str, Any], source: Path) -> Column:
     if not name or not primitive:
         raise SchemaError(f"column needs both 'name' and 'type' in {source}: {raw!r}")
     _reject_index(raw, source=source, name=name)
+    unread = [key for key in ("materialized", "lowcardinality") if key in raw]
+    if unread:
+        raise SchemaError(
+            f"column {name!r} in {source} has a primitive 'type', so nothing reads "
+            f"{', '.join(map(repr, unread))}"
+        )
     declared = _attributes(raw)
     return Column(
         name=name,

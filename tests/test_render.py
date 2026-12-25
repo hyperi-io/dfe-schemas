@@ -18,7 +18,9 @@ swap between Cloud and self-hosted would read as drift on every object, and the
 migration ledger would say the schema changed on a deploy that changed nothing.
 """
 
+import runpy
 import shutil
+import sys
 
 import pytest
 
@@ -69,6 +71,14 @@ def test_every_object_renders_for_every_platform(rendered, manifest):
         assert len(rendered[platform]) == len(manifest.objects)
         for obj in rendered[platform].values():
             assert obj.statements, f"{obj.id} rendered nothing"
+
+
+def test_the_render_script_finds_no_problem(monkeypatch):
+    script = ROOT / "scripts/render_manifest.py"
+    monkeypatch.setattr(sys, "argv", [str(script)])
+    with pytest.raises(SystemExit) as done:
+        runpy.run_path(str(script), run_name="__main__")
+    assert done.value.code == 0
 
 
 @pytest.mark.parametrize("platform", PLATFORMS)

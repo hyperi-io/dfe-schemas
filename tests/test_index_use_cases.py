@@ -276,6 +276,16 @@ def test_the_ecs_meta_schema_indexes_nothing_and_keeps_its_mapping_comments():
             "index",
             id="index_beside_use_case",
         ),
+        pytest.param(
+            '- {name: _raw, type: text, materialized: "lower(x)"}',
+            "materialized",
+            id="primitive_materialized",
+        ),
+        pytest.param(
+            "- {name: _raw, type: text, lowcardinality: true}",
+            "lowcardinality",
+            id="primitive_lowcardinality",
+        ),
         pytest.param("- {name: _raw, ch_type: String}", None, id="exact_type"),
         pytest.param(
             "- {name: _raw, ch_type: String, index: minmax}", "index", id="exact_type_index"

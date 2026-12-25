@@ -33,7 +33,6 @@ from dfe_schemas.manifest import load_manifest
 from dfe_schemas.render import Renderer
 from tests.clickhouse_server import (
     ClickHouse,
-    ClickHouseError,
     start_clickhouse,
     stop_clickhouse,
 )

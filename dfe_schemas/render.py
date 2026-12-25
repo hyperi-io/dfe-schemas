@@ -231,13 +231,24 @@ def checksum(statements: tuple[str, ...] | list[str]) -> str:
     platform_settings = _platform_settings_re()
     normalised = []
     for statement in statements:
-        text = _ON_CLUSTER_RE.sub("", statement)
+        text = _drop_on_cluster(statement)
         if text.lstrip().upper().startswith("CREATE DATABASE"):
             text = _DATABASE_ENGINE_RE.sub("", text)
         text = _ENGINE_RE.sub(r"ENGINE = \1", text)
         text = platform_settings.sub("", text)
         normalised.append(_collapse_whitespace(text))
     return hashlib.sha256("\n".join(normalised).encode("utf-8")).hexdigest()
+
+
+def _drop_on_cluster(text: str) -> str:
+    """Drop each ON CLUSTER clause, keeping the words inside a literal, name or comment."""
+    verbatim = [span.span() for span in _VERBATIM_RE.finditer(text)]
+
+    def drop(match: re.Match[str]) -> str:
+        quoted = any(start < match.start() < end for start, end in verbatim)
+        return match.group() if quoted else ""
+
+    return _ON_CLUSTER_RE.sub(drop, text)
 
 
 def _collapse_whitespace(text: str) -> str:
@@ -563,8 +574,8 @@ class TableDDL:
             )
         if not column.default and (alias or "materialized" in column.attribute):
             raise SchemaError(
-                f"column {column.name!r}: a materialized or alias column needs its "
-                "expression in 'default'"
+                f"column {column.name!r}: a materialized or alias column needs its expression, "
+                "in 'default' or a table column's 'materialized'"
             )
 
         if column.default:

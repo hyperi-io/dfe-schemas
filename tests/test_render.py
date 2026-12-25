@@ -211,6 +211,20 @@ def test_the_checksum_moves_when_the_schema_does():
     assert one != two
 
 
+@pytest.mark.parametrize(
+    ("one", "two", "same"),
+    [
+        pytest.param("DROP TABLE a ON CLUSTER '{cluster}'", "DROP TABLE a", True, id="clause"),
+        pytest.param(
+            "COMMENT 'runs ON CLUSTER a'", "COMMENT 'runs ON CLUSTER b'", False, id="literal"
+        ),
+        pytest.param("COMMENT 'it''s ON CLUSTER a'", "COMMENT 'it''s'", False, id="after_a_quote"),
+    ],
+)
+def test_the_checksum_ignores_the_on_cluster_clause_alone(one, two, same):
+    assert (checksum([one]) == checksum([two])) is same
+
+
 def test_the_checksum_ignores_whitespace():
     assert checksum(["CREATE  TABLE a\n(x String)"]) == checksum(["CREATE TABLE a (x String)"])
 

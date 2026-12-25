@@ -282,6 +282,8 @@ def test_the_ecs_meta_schema_indexes_nothing_and_keeps_its_mapping_comments():
             True,
             id="index_beside_use_case",
         ),
+        pytest.param("- {name: _raw, ch_type: String}", False, id="exact_type"),
+        pytest.param("- {name: _raw, ch_type: String, index: minmax}", True, id="exact_type_index"),
     ],
 )
 def test_a_per_column_index_key_is_refused_by_name(tmp_path, column, refused):

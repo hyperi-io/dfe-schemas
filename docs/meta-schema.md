@@ -228,7 +228,7 @@ Each field's type and default:
 
 `ch_override`: Exact ClickHouse type string, in place of the primitive mapping.
 
-`codec`: CODEC arguments, emitted verbatim in place of the primitive's codec. The one way to give a `ch_override` column one.
+`codec`: CODEC arguments, emitted verbatim in place of the primitive's codec. The one way to give a `ch_override` column one. An `alias` column stores nothing, so one with a `codec` fails to render.
 
 `_field_type`: Column classification (`base` = shipped by DFE). Maps to the engine model's `field_type`.
 
@@ -236,7 +236,7 @@ Each field's type and default:
 
 `synthetic`: Synthetic data hints (see [Synthetic data hints](#synthetic-data-hints)). The schema loader and DDL generation ignore it.
 
-A column in a dfe-schemas file takes no `index`: the loader rejects one, and `use_case` picks the index. dfe-engine takes an `index` on a source's columns, an exact index TYPE and GRANULARITY that wins over `use_case`.
+A column definition in a dfe-schemas file takes no `index`: the loader rejects one, and `use_case` picks the index. A derived schema's column can override it with `index`. dfe-engine takes an `index` on a source's columns, an exact index TYPE and GRANULARITY that wins over `use_case`.
 
 ### Synthetic data hints
 
@@ -384,7 +384,7 @@ Attributes change how the type is stored, given as a list in YAML.
 
 The list is `attributes.<name>.valid_primitives` in `registries/types.yaml`, which dfe-engine validates a column against.
 
-The `default` field renders a different clause with each attribute:
+The `default` field renders a different clause with each attribute, and a `materialized` or `alias` column without one fails to render:
 
 | Attributes | DDL clause |
 | --- | --- |

@@ -74,16 +74,23 @@ def test_a_dlq_gets_one_partition(policy):
     assert dlq.partitions == 1
 
 
-@pytest.mark.parametrize("version", YAML(typ="safe").load(KAFKA)["versions"])
+def test_every_published_version_is_still_in_the_file():
+    assert set(YAML(typ="safe").load(KAFKA)["versions"]) == set(PUBLISHED)
+
+
+@pytest.mark.parametrize("version", PUBLISHED)
 def test_a_published_entry_renders_what_it_was_published_with(tmp_path, version):
     """An entry never changes, so an old one keeps keys the loader no longer reads."""
     (tmp_path / "topics").mkdir()
     pinned = re.sub(r"(?m)^current: .*$", f'current: "{version}"', KAFKA)
     (tmp_path / "topics" / "kafka.yaml").write_text(pinned, encoding="utf-8")
 
-    specs = load_topic_policy(root=tmp_path).bootstrap_specs(
-        broker_count=3, kafka_tiered_storage=True
-    )
+    policy = load_topic_policy(root=tmp_path)
+    specs = policy.bootstrap_specs(broker_count=3, kafka_tiered_storage=True)
+
+    names = (policy.landing_topic("okta"), policy.transformed_topic("okta"))
+    assert names == ("okta_land", "okta_load")
+    assert policy.default_landing_label == "main"
 
     landing, dlq = PUBLISHED[version]
     assert {s.name: (s.partitions, s.replication_factor, s.config) for s in specs} == {

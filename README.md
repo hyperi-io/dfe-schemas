@@ -47,7 +47,7 @@ The package reads its shipped trees unless a caller passes `load_manifest(root=.
 ## Adding a table
 
 1. Write the definition: a table in exact ClickHouse types under `tables/<area>/<name>.yaml`, or a view under `views/<name>.sql`.
-2. Add it to `manifest.yaml`, after whatever it depends on, with its `kind`, `database`, `topology` and whether additive changes may be applied automatically.
+2. Add it to `manifest.yaml`, after whatever it depends on, with its `kind`, `database` and whether additive changes may be applied automatically.
 3. `make render` and `make test`.
 4. Merge, cut a release so the wheel reaches PyPI, then raise the `dfe-schemas` floor in dfe-engine and release it. The engine image ships the wheel its `uv.lock` pins.
 

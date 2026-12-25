@@ -25,6 +25,7 @@ changed" rather than "was it applied somewhere else".
 import hashlib
 import re
 from dataclasses import dataclass, replace
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -66,7 +67,6 @@ __all__ = [
     "one_ddl_violations",
     "qualified_name",
     "referenced_objects",
-    "render_table",
     "split_use_case",
 ]
 
@@ -705,20 +705,6 @@ def _target(database: str, name: str) -> str:
     return f"{quote_ident(database, what='database')}.{quote_ident(name, what='table name')}"
 
 
-def render_table(
-    spec: TableSpec, *, platform: Platform = Platform.SELF_HOSTED, root: Path | None = None
-) -> str:
-    """Render one table's CREATE TABLE IF NOT EXISTS, without a trailing semicolon.
-
-    For a table that is not a manifest object, such as a dfe-engine source
-    table. It renders through the same :class:`TableDDL` the manifest uses.
-
-    Raises:
-        SchemaError: A clause or column cannot render.
-    """
-    return TableDDL.load(platform=platform, root=root).create_table(spec)
-
-
 class Renderer:
     """Renders manifest objects for one ClickHouse platform.
 
@@ -959,19 +945,19 @@ class Renderer:
         grant = f"GRANT SELECT ON {database}.{name} TO {reader}"
         return self._finish(obj, name, [statement.strip(), grant], database=database)
 
+    @cached_property
+    def _role_catalogue(self) -> dict[str, Any]:
+        """Read once per renderer, because every view and role needs it."""
+        return load_version_entry(self._root / "roles" / "clickhouse.yaml", require_columns=False)
+
     def _view_reader_role(self) -> str:
-        catalogue = load_version_entry(
-            self._root / "roles" / "clickhouse.yaml", require_columns=False
-        )
-        return catalogue["view_reader_role"]
+        return self._role_catalogue["view_reader_role"]
 
     # -- roles ---------------------------------------------------------------
 
     def _render_role(self, obj: ManifestObject) -> RenderedObject:
         database = self._database(obj)
-        catalogue = load_version_entry(
-            self._root / "roles" / "clickhouse.yaml", require_columns=False
-        )
+        catalogue = self._role_catalogue
         section = self._required(obj, "section")
         if section == "tenant":
             name, statements = self._render_tenant(catalogue)

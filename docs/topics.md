@@ -1,6 +1,6 @@
 # Kafka topics (`topics/kafka.yaml`)
 
-`topics/kafka.yaml` is the one definition of the topic naming rule, the topic defaults, the bootstrap set and the rule that derives a deployment's full topic set. dfe-engine creates the bootstrap topics from it at boot, through the manifest, and nothing else creates them. When two components disagree about a topic, a tier ships without a topic its apps write to, and the failure surfaces as produce errors on the DLQ path.
+`topics/kafka.yaml` is the one definition of the topic naming rule, the topic defaults and the bootstrap set. dfe-engine creates the bootstrap topics from it at boot, through the manifest, and nothing else creates them. When two components disagree about a topic, a tier ships without a topic its apps write to, and the failure surfaces as produce errors on the DLQ path.
 
 A source's records arrive on `<source>_land`, before any transform. A source with a transform has a `<source>_load` topic as well, which the transform writes and the loader reads. `main` is the `_source` label of the landing table.
 

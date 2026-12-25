@@ -153,8 +153,6 @@ Each entry under `objects` takes these keys:
 
 `compose`: A second definition composed over the header (or used alone), such as `hunts/results` for the detection table.
 
-`topology`: `resolved` for an object with DDL that differs by ClickHouse platform, `fixed` for one that is the same everywhere. ClickHouse access objects and Kafka topics are `fixed`. The reader checks the value, and nothing renders by it: the platform comes from the renderer's caller.
-
 `additive`: On a table, whether a new column may be added to the live one automatically. A changed column type or codec, ORDER BY, PARTITION BY or TTL is drift either way and is left as it is, with two ways round it. A new default retention moves the TTL of each table that follows it, and `dfe schema apply --allow-drift` applies a column type or TTL change.
 
 `optional`: The apply may skip this object without failing the pass.

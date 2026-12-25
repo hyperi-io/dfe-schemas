@@ -24,10 +24,7 @@ Installed as a wheel, the schema trees (``tables/``, ``hunts/``,
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from dfe_schemas._directives import DESCRIPTIVE_DIRECTIVES, DIRECTIVES, LOADER_DIRECTIVES
-
-# Every directive a column expr may lead with, the name the loader and engine import.
-directives: frozenset[str] = DIRECTIVES
+from dfe_schemas._directives import DESCRIPTIVE_DIRECTIVES, LOADER_DIRECTIVES
 
 try:
     __version__ = version("dfe-schemas")
@@ -38,8 +35,6 @@ __all__ = [
     "DESCRIPTIVE_DIRECTIVES",
     "LOADER_DIRECTIVES",
     "__version__",
-    "directives",
-    "manifest_path",
     "schemas_root",
 ]
 
@@ -55,8 +50,3 @@ def schemas_root() -> Path:
     if (packaged / "tables").is_dir():
         return packaged
     return package_dir.parent
-
-
-def manifest_path() -> Path:
-    """The apply manifest, wherever the trees resolved from."""
-    return schemas_root() / "manifest.yaml"

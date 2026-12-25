@@ -119,7 +119,7 @@ The calls a consumer makes:
 |---|---|
 | `Renderer(manifest, platform=..., data_database=..., default_ttl_days=..., broker_count=..., kafka_tiered_storage=...)` | A renderer bound to one deployment |
 | `Renderer.render(obj)` | The statements and checksum for one manifest object |
-| `render_table(spec, platform=...)` | The CREATE TABLE for a table outside the manifest |
+| `TableDDL.load(platform=...).create_table(spec)` | The CREATE TABLE for a table outside the manifest |
 | `checksum(statements)` | The platform-free sha256 dfe-engine records |
 | `PlatformProbe` | The platform behind one connection, asked at most once |
 

@@ -188,21 +188,18 @@ def _root(tmp_path, *, table: str, view: str | None = None):
   - id: db.data
     kind: database
     database: data
-    topology: resolved
     additive: false
     depends_on: []
   - id: data.t
     kind: table
     database: data
     defines: tables/t
-    topology: resolved
     additive: true
     depends_on: [db.data]
   - id: data.t_mv
     kind: materialized_view
     database: data
     defines: tables/t
-    topology: resolved
     additive: false
     depends_on: [data.t]
 """
@@ -214,7 +211,6 @@ def _root(tmp_path, *, table: str, view: str | None = None):
     kind: view
     database: data
     defines: views/v
-    topology: resolved
     additive: true
     depends_on: [db.data]
 """

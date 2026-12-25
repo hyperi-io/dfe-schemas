@@ -46,7 +46,7 @@ The package modules, by the part on [docs/architecture.md](docs/architecture.md)
 
 | Module | What it owns |
 |--------|--------------|
-| `__init__.py` | `schemas_root()` and `manifest_path()`, the one path resolution |
+| `__init__.py` | `schemas_root()`, the one path resolution |
 | `_directives.py` | The column comment directives the renderer accepts |
 | `manifest.py` | Reads the manifest and rejects a bad one |
 | `loader.py` | Version trees, the two ways to declare a column, composition, the type registry, `quote_ident` |
@@ -57,7 +57,7 @@ The package modules, by the part on [docs/architecture.md](docs/architecture.md)
 | `render.py` | One object to statements, for one platform, with a checksum, and the one-DDL gate |
 | `topics.py` | The Kafka naming rule, defaults and bootstrap set |
 | `usage.py` | The names the usage views read and write, filled into their SQL |
-| `deploy_defaults.py` | The declared deployment defaults |
+| `deploy_defaults.py` | The settings a table with a JSON column carries |
 
 ### Commands that prove a change
 

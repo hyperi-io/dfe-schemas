@@ -58,7 +58,7 @@ The `<identity>` is `dfe:<password>` from a generated secret, fixed for the life
 
 ## Server settings a deployment sets
 
-`dfe_schemas/deploy_defaults.py` declares the server and profile settings. A deployment's ClickHouse config has to apply them, because this package doesn't. The default profile takes `async_insert = 1` and `wait_for_async_insert = 1`. The server sets `custom_settings_prefixes` to `SQL_`, and under `access_control_improvements` sets `select_from_system_db_requires_grant` and `select_from_information_schema_requires_grant` to true.
+A deployment's ClickHouse config has to apply these server and profile settings, because this package doesn't. The default profile takes `async_insert = 1` and `wait_for_async_insert = 1`. The server sets `custom_settings_prefixes` to `SQL_`, and under `access_control_improvements` sets `select_from_system_db_requires_grant` and `select_from_information_schema_requires_grant` to true.
 
 ## Inserts deduplicate
 

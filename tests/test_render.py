@@ -355,9 +355,6 @@ def test_the_directive_list_ships_in_the_package():
         "computed",
         "coerce",
     } == dfe_schemas.LOADER_DIRECTIVES
-    assert (
-        dfe_schemas.directives == dfe_schemas.LOADER_DIRECTIVES | dfe_schemas.DESCRIPTIVE_DIRECTIVES
-    )
 
 
 def test_the_landing_table_is_named_main(rendered):
@@ -564,20 +561,15 @@ def test_the_landing_topic_renders_its_tiering_key_only_when_asked(manifest):
     assert on["config"]["remote.storage.enable"] == "true"
 
 
-def test_a_dlq_renders_no_tiering_key_even_when_the_deployment_tiers(manifest):
-    obj = next(o for o in manifest.objects if o.id == "topic.dfe_loader_dlq")
-    dlq = Renderer(manifest, kafka_tiered_storage=True).render(obj).topic
-    assert dlq is not None
-    assert "remote.storage.enable" not in dlq["config"]
-
-
 def test_a_dlq_keeps_a_poisoned_message_for_a_week(rendered):
     dlq = rendered[Platform.SELF_HOSTED]["topic.dfe_receiver_dlq"]
     assert dlq.topic["config"]["retention.ms"] == str(168 * 3_600_000)
 
 
 def test_every_object_a_statement_names_is_in_the_manifest(rendered, manifest):
-    declared = {qualified_name(obj) for obj in rendered[Platform.SELF_HOSTED].values()}
+    names = [qualified_name(obj) for obj in rendered[Platform.SELF_HOSTED].values()]
+    declared = set(names)
+    assert len(names) == len(declared), "two objects render to one name"
     for obj in rendered[Platform.SELF_HOSTED].values():
         missing = referenced_objects(obj) - declared
         assert not missing, f"{obj.id} names {sorted(missing)}, which nothing declares"

@@ -39,7 +39,6 @@ MANIFEST_FILE = "manifest.yaml"
 SUPPORTED_VERSION = 1
 
 KINDS = ("database", "table", "materialized_view", "view", "role", "topic")
-TOPOLOGIES = ("resolved", "fixed")
 
 # Kinds whose definition file is SQL rather than a version tree.
 _SQL_KINDS = ("view",)
@@ -70,7 +69,6 @@ class ManifestObject:
 
     id: str
     kind: str
-    topology: str
     additive: bool
     database: str | None = None
     defines: str | None = None
@@ -114,13 +112,12 @@ class Manifest:
 
 
 def _object(raw: dict[str, Any], index: int) -> ManifestObject:
-    missing = [field for field in ("id", "kind", "topology", "additive") if field not in raw]
+    missing = [field for field in ("id", "kind", "additive") if field not in raw]
     if missing:
         raise ManifestError(f"object {index} is missing {', '.join(missing)}")
     return ManifestObject(
         id=str(raw["id"]),
         kind=str(raw["kind"]),
-        topology=str(raw["topology"]),
         additive=bool(raw["additive"]),
         database=raw.get("database"),
         defines=raw.get("defines"),
@@ -146,10 +143,6 @@ def _check(manifest: Manifest) -> None:
 
         if obj.kind not in KINDS:
             problems.append(f"{obj.id}: unknown kind {obj.kind!r}; known: {', '.join(KINDS)}")
-        if obj.topology not in TOPOLOGIES:
-            problems.append(
-                f"{obj.id}: topology must be one of {', '.join(TOPOLOGIES)}, got {obj.topology!r}"
-            )
 
         if obj.kind in _DATABASELESS_KINDS:
             if obj.database:

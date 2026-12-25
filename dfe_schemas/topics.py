@@ -76,7 +76,6 @@ class TopicPolicy:
     defaults: dict[str, Any]
     tiered: dict[str, Any]
     bootstrap: dict[str, list[dict[str, Any]]]
-    derivation: dict[str, Any]  # noqa: V107 - public API
 
     def landing_topic(self, source: str) -> str:  # noqa: V105 - public API
         """The topic a source's records arrive on, before any transform."""
@@ -158,7 +157,7 @@ class TopicPolicy:
             partitions=int(entry.get("partitions", defaults["partitions"])),
             replication_factor=replication,
             config=config,
-            kind=str(entry.get("kind", section)),
+            kind=section,
         )
 
 
@@ -174,5 +173,4 @@ def load_topic_policy(*, root: Path | None = None) -> TopicPolicy:
         defaults=entry.get("defaults") or {},
         tiered=entry.get("tiered") or {},
         bootstrap=entry.get("bootstrap") or {},
-        derivation=entry.get("derivation") or {},
     )

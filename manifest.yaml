@@ -35,7 +35,6 @@ objects:
   - id: db.data
     kind: database
     database: data
-    topology: resolved
     additive: false
     depends_on: []
 
@@ -43,7 +42,6 @@ objects:
     kind: table
     database: data
     defines: tables/internal/schema_migrations
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -51,7 +49,6 @@ objects:
     kind: table
     database: data
     defines: tables/internal/schema_lock
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -62,7 +59,6 @@ objects:
     database: data
     defines: tables/core/main
     header: timeseries
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -72,7 +68,6 @@ objects:
     defines: tables/core/detection
     header: timeseries
     compose: hunts/results
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -82,7 +77,6 @@ objects:
     defines: tables/core/dlq
     header: timeseries
     compose: dlq/entry
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -91,7 +85,6 @@ objects:
     database: data
     defines: tables/core/detection_checkpoint
     compose: hunts/detection_checkpoint
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -101,7 +94,6 @@ objects:
     kind: table
     database: data
     defines: tables/internal/hunt_lease
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -109,7 +101,6 @@ objects:
     kind: table
     database: data
     defines: tables/internal/hunt_watermark
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -117,7 +108,6 @@ objects:
     kind: table
     database: data
     defines: tables/internal/hunt_state
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -125,7 +115,6 @@ objects:
     kind: table
     database: data
     defines: tables/internal/hunt_schedule
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -133,7 +122,6 @@ objects:
     kind: table
     database: data
     defines: tables/internal/hunt_run
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -141,7 +129,6 @@ objects:
     kind: table
     database: data
     defines: tables/internal/hunt_runner_heartbeat
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -149,7 +136,6 @@ objects:
     kind: table
     database: data
     defines: tables/internal/repository
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -157,7 +143,6 @@ objects:
     kind: table
     database: data
     defines: tables/internal/alert_state
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -168,7 +153,6 @@ objects:
     kind: table
     database: data
     defines: tables/otel/logs
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -176,7 +160,6 @@ objects:
     kind: table
     database: data
     defines: tables/otel/traces
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -184,7 +167,6 @@ objects:
     kind: table
     database: data
     defines: tables/otel/traces_trace_id_ts
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -192,7 +174,6 @@ objects:
     kind: materialized_view
     database: data
     defines: tables/otel/traces_trace_id_ts
-    topology: resolved
     # The engine's applier swaps a changed SELECT in place with MODIFY QUERY, never a drop.
     # additive governs the table's columns, not the view.
     additive: false
@@ -202,7 +183,6 @@ objects:
     kind: table
     database: data
     defines: tables/otel/metrics_gauge
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -210,7 +190,6 @@ objects:
     kind: table
     database: data
     defines: tables/otel/metrics_sum
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -218,7 +197,6 @@ objects:
     kind: table
     database: data
     defines: tables/otel/metrics_histogram
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -226,7 +204,6 @@ objects:
     kind: table
     database: data
     defines: tables/otel/metrics_exponential_histogram
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -234,7 +211,6 @@ objects:
     kind: table
     database: data
     defines: tables/otel/metrics_summary
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -245,7 +221,6 @@ objects:
     kind: table
     database: data
     defines: tables/internal/query_log_archive
-    topology: resolved
     additive: true
     optional: true
     depends_on: [db.data]
@@ -254,7 +229,6 @@ objects:
     kind: materialized_view
     database: data
     defines: tables/internal/query_log_archive
-    topology: resolved
     additive: false
     optional: true
     depends_on: [data.query_log_archive]
@@ -264,7 +238,6 @@ objects:
   - id: db.meta
     kind: database
     database: meta
-    topology: resolved
     additive: false
     depends_on: []
 
@@ -272,7 +245,6 @@ objects:
     kind: table
     database: meta
     defines: tables/meta/orgs
-    topology: resolved
     additive: true
     depends_on: [db.meta]
 
@@ -280,7 +252,6 @@ objects:
     kind: table
     database: meta
     defines: tables/meta/ch_tiers
-    topology: resolved
     additive: true
     depends_on: [db.meta]
 
@@ -292,7 +263,6 @@ objects:
     database: data
     defines: roles/clickhouse
     section: tenant
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -302,7 +272,6 @@ objects:
     defines: roles/clickhouse
     section: tiers
     key: analyst_tier_1
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -312,7 +281,6 @@ objects:
     defines: roles/clickhouse
     section: tiers
     key: analyst_tier_2
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -322,7 +290,6 @@ objects:
     defines: roles/clickhouse
     section: tiers
     key: analyst_tier_3
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -332,7 +299,6 @@ objects:
     defines: roles/clickhouse
     section: tiers
     key: hunt_tier_1
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -342,7 +308,6 @@ objects:
     defines: roles/clickhouse
     section: tiers
     key: hunt_tier_2
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -352,7 +317,6 @@ objects:
     defines: roles/clickhouse
     section: tiers
     key: hunt_tier_3
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -362,7 +326,6 @@ objects:
     defines: roles/clickhouse
     section: service_roles
     key: loader
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -372,7 +335,6 @@ objects:
     defines: roles/clickhouse
     section: service_roles
     key: query_reader
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -382,7 +344,6 @@ objects:
     defines: roles/clickhouse
     section: service_roles
     key: hunt_runner
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -392,7 +353,6 @@ objects:
     defines: roles/clickhouse
     section: service_roles
     key: otel_writer
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -402,7 +362,6 @@ objects:
     defines: roles/clickhouse
     section: service_roles
     key: otel_reader
-    topology: fixed
     additive: true
     depends_on: [db.data]
 
@@ -413,7 +372,6 @@ objects:
     kind: view
     database: data
     defines: views/dfe_v_analytics_event_counts
-    topology: resolved
     additive: true
     depends_on: [data.main, role.query_reader]
 
@@ -421,7 +379,6 @@ objects:
     kind: view
     database: data
     defines: views/dfe_v_overview_active_sources
-    topology: resolved
     additive: true
     depends_on: [data.main, role.query_reader]
 
@@ -429,7 +386,6 @@ objects:
     kind: view
     database: data
     defines: views/dfe_v_overview_detections
-    topology: resolved
     additive: true
     depends_on: [data.detection, role.query_reader]
 
@@ -437,7 +393,6 @@ objects:
     kind: view
     database: data
     defines: views/dfe_v_overview_hunt_fleet_health
-    topology: resolved
     additive: true
     depends_on: [data.hunt_schedule, data.hunt_state, role.query_reader]
 
@@ -445,7 +400,6 @@ objects:
     kind: view
     database: data
     defines: views/dfe_v_overview_ingest_by_source
-    topology: resolved
     additive: true
     depends_on: [data.main, role.query_reader]
 
@@ -453,7 +407,6 @@ objects:
     kind: view
     database: data
     defines: views/dfe_v_overview_pipeline_lag
-    topology: resolved
     additive: true
     depends_on: [data.main, role.query_reader]
 
@@ -461,7 +414,6 @@ objects:
     kind: view
     database: data
     defines: views/dfe_v_overview_storage_growth
-    topology: resolved
     additive: true
     depends_on: [role.query_reader]
 
@@ -469,7 +421,6 @@ objects:
     kind: view
     database: data
     defines: views/dfe_v_system_health
-    topology: resolved
     additive: true
     depends_on: [role.query_reader]
 
@@ -477,7 +428,6 @@ objects:
     kind: view
     database: data
     defines: views/dfe_v_system_table_sizes
-    topology: resolved
     additive: true
     depends_on: [role.query_reader]
 
@@ -487,7 +437,6 @@ objects:
     kind: table
     database: data
     defines: tables/usage/usage_minute
-    topology: resolved
     additive: true
     depends_on: [db.data, role.query_reader]
 
@@ -495,7 +444,6 @@ objects:
     kind: table
     database: data
     defines: tables/usage/usage_daily
-    topology: resolved
     additive: true
     depends_on: [db.data, role.query_reader]
 
@@ -503,7 +451,6 @@ objects:
     kind: table
     database: data
     defines: tables/usage/usage_events
-    topology: resolved
     additive: true
     depends_on: [db.data]
 
@@ -511,7 +458,6 @@ objects:
     kind: view
     database: data
     defines: views/usage_source_container_cores
-    topology: resolved
     additive: true
     depends_on: [data.otel_metrics_gauge, role.query_reader]
 
@@ -519,7 +465,6 @@ objects:
     kind: view
     database: data
     defines: views/usage_source_node_cores
-    topology: resolved
     additive: true
     depends_on: [data.otel_metrics_sum, role.query_reader]
 
@@ -527,7 +472,6 @@ objects:
     kind: view
     database: data
     defines: views/usage_minute_cores
-    topology: resolved
     additive: true
     depends_on: [view.usage_source_container_cores, view.usage_source_node_cores]
 
@@ -535,7 +479,6 @@ objects:
     kind: view
     database: data
     defines: views/usage_minute_ingest
-    topology: resolved
     additive: true
     depends_on: [data.otel_metrics_sum, role.query_reader]
 
@@ -543,7 +486,6 @@ objects:
     kind: view
     database: data
     defines: views/usage_minute_events
-    topology: resolved
     additive: true
     depends_on: [data.usage_events, role.query_reader]
 
@@ -551,7 +493,6 @@ objects:
     kind: view
     database: data
     defines: views/usage_daily_rollup
-    topology: resolved
     additive: true
     depends_on: [data.usage_minute, role.query_reader]
 
@@ -559,7 +500,6 @@ objects:
     kind: view
     database: data
     defines: views/usage_minute_cores_recent
-    topology: resolved
     additive: true
     depends_on: [view.usage_minute_cores]
 
@@ -567,7 +507,6 @@ objects:
     kind: view
     database: data
     defines: views/usage_minute_ingest_recent
-    topology: resolved
     additive: true
     depends_on: [view.usage_minute_ingest]
 
@@ -575,7 +514,6 @@ objects:
     kind: view
     database: data
     defines: views/usage_minute_events_recent
-    topology: resolved
     additive: true
     depends_on: [view.usage_minute_events]
 
@@ -583,7 +521,6 @@ objects:
     kind: view
     database: data
     defines: views/usage_daily_recent
-    topology: resolved
     additive: true
     depends_on: [view.usage_daily_rollup]
 
@@ -592,7 +529,6 @@ objects:
     database: data
     defines: tables/usage/usage_minute
     key: usage_minute_cores_mv
-    topology: resolved
     additive: false
     depends_on: [data.usage_minute, view.usage_minute_cores_recent]
 
@@ -601,7 +537,6 @@ objects:
     database: data
     defines: tables/usage/usage_minute
     key: usage_minute_ingest_mv
-    topology: resolved
     additive: false
     depends_on: [data.usage_minute, view.usage_minute_ingest_recent]
 
@@ -610,7 +545,6 @@ objects:
     database: data
     defines: tables/usage/usage_minute
     key: usage_minute_events_mv
-    topology: resolved
     additive: false
     depends_on: [data.usage_minute, view.usage_minute_events_recent]
 
@@ -618,7 +552,6 @@ objects:
     kind: materialized_view
     database: data
     defines: tables/usage/usage_daily
-    topology: resolved
     additive: false
     depends_on: [data.usage_daily, view.usage_daily_recent]
 
@@ -630,7 +563,6 @@ objects:
     defines: topics/kafka
     section: landing
     key: main_land
-    topology: fixed
     additive: true
     depends_on: []
 
@@ -639,7 +571,6 @@ objects:
     defines: topics/kafka
     section: dlq
     key: dfe_receiver_dlq
-    topology: fixed
     additive: true
     depends_on: []
 
@@ -648,7 +579,6 @@ objects:
     defines: topics/kafka
     section: dlq
     key: dfe_loader_dlq
-    topology: fixed
     additive: true
     depends_on: []
 
@@ -657,7 +587,6 @@ objects:
     defines: topics/kafka
     section: dlq
     key: dfe_archiver_dlq
-    topology: fixed
     additive: true
     depends_on: []
 
@@ -666,7 +595,6 @@ objects:
     defines: topics/kafka
     section: dlq
     key: dfe_fetcher_dlq
-    topology: fixed
     additive: true
     depends_on: []
 
@@ -675,6 +603,5 @@ objects:
     defines: topics/kafka
     section: dlq
     key: dfe_transform_dlq
-    topology: fixed
     additive: true
     depends_on: []

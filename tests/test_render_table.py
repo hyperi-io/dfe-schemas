@@ -1,12 +1,12 @@
 #  Project:      dfe-schemas
 #  File:         tests/test_render_table.py
-#  Purpose:      render_table renders a non-manifest table through the manifest's own path
+#  Purpose:      TableDDL renders a non-manifest table through the manifest's own path
 #  Language:     Python
 #
 #  License:      BUSL-1.1
 #  Copyright:    (c) 2026 HYPERI PTY LIMITED
 
-"""``render_table`` is the entry point for a table that is not a manifest object.
+"""``TableDDL.create_table`` renders a table that is not a manifest object.
 
 dfe-engine's source tables render through it. The golden below is the whole
 statement, so a change to any clause shows as a diff on its own.
@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 
 from dfe_schemas.loader import Column, SchemaError
-from dfe_schemas.render import TableDDL, TableSpec, render_table
+from dfe_schemas.render import TableDDL, TableSpec
 
 _COLUMNS = (
     Column(name="_timestamp_load", primitive="timestamp", order=0, default="now64(3)"),
@@ -71,12 +71,16 @@ _BASE = TableSpec(
 )
 
 
+def _create(spec: TableSpec) -> str:
+    return TableDDL.load().create_table(spec)
+
+
 def _spec(**overrides: Any) -> TableSpec:
     return replace(_BASE, **overrides)
 
 
 def test_a_source_table_renders_the_golden_statement():
-    assert render_table(_spec()) == GOLDEN
+    assert _create(_spec()) == GOLDEN
 
 
 @pytest.mark.parametrize(
@@ -114,7 +118,7 @@ def test_a_source_table_renders_the_golden_statement():
     ],
 )
 def test_each_declared_clause_lands_where_clickhouse_wants_it(overrides, expected):
-    assert expected in render_table(_spec(**overrides))
+    assert expected in _create(_spec(**overrides))
 
 
 @pytest.mark.parametrize(
@@ -134,7 +138,7 @@ def test_each_declared_clause_lands_where_clickhouse_wants_it(overrides, expecte
 )
 def test_a_table_that_cannot_render_is_refused(overrides, refusal):
     with pytest.raises(SchemaError, match=refusal):
-        render_table(_spec(**overrides))
+        _create(_spec(**overrides))
 
 
 def test_a_nullable_key_is_named_before_rendering():
@@ -158,7 +162,7 @@ def test_a_verbatim_index_wins_over_the_use_case():
 def test_a_dotted_ttl_or_projection_column_is_quoted():
     """`event.time` is one identifier only once quoted, so a bare one breaks the statement."""
     columns = (*_COLUMNS, Column(name="event.time", primitive="timestamp"))
-    rendered = render_table(
+    rendered = _create(
         _spec(columns=columns, ttl_columns=("event.time",), projection_order_by="event.time")
     )
     assert "TTL `event.time` + INTERVAL 90 DAY DELETE WHERE `event.time` >= 0" in rendered

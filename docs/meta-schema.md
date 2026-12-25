@@ -676,7 +676,7 @@ Schema file paths resolve relative to `schemas_base_dir`, the schemas directory.
 
 ## DDL generation
 
-`dfe_schemas.render.render_table(spec)` renders a table that isn't a manifest object, such as a source table, from a `TableSpec`. It runs the same `TableDDL` code the manifest renderer does, so the two can't drift.
+`dfe_schemas.render.TableDDL.load().create_table(spec)` renders a table that isn't a manifest object, such as a source table, from a `TableSpec`. The manifest renderer runs the same `TableDDL` code, so the two can't drift.
 
 The engine generates the complete DDL from the composed columns. This is the `CREATE TABLE` for the `timeseries` profile plus the three source columns from the example above, with `ttl_days: 90`, rendered for self-hosted ClickHouse:
 

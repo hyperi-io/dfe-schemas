@@ -15,8 +15,6 @@ its index from the catalogue, loads 1M rows (489 granules of 2048), runs the
 checks both the granules the index kept and the rows the query returns.
 """
 
-from __future__ import annotations
-
 import json
 from collections.abc import Iterator
 

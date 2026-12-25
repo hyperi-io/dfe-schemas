@@ -13,8 +13,6 @@ message is on, and the failure shows up as a loader that reads an empty topic
 while the receiver writes a full one.
 """
 
-from __future__ import annotations
-
 import pytest
 import yaml
 

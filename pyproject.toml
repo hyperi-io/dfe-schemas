@@ -70,8 +70,8 @@ packages = ["dfe_schemas"]
 [tool.uv]
 # Supply-chain cooldown.
 exclude-newer = "7 days"
-# scalo is same-org, so it adopts a release on its first day.
-exclude-newer-package = { scalo = false }
+# Both are same-org, so a release is adopted on its first day.
+exclude-newer-package = { grippo = false, scalo = false }
 
 [dependency-groups]
 # scalo[expression] is the rule engine the profiles compile under, jsonschema reads their schema.
@@ -81,7 +81,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",
     "ruff>=0.16.2",
-    "scalo[expression]>=2.31.20",
+    "scalo[expression]>=2.32.55",
 ]
 
 [tool.pytest.ini_options]

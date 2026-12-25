@@ -89,7 +89,7 @@ _BLOOM = "INDEX `idx_c` `c` TYPE bloom_filter GRANULARITY 4"
 def test_set_0_answers_only_a_bounded_column_that_is_not_nullable(
     renderer, use_case, cardinality, attribute, expected
 ):
-    """set(0) is exact on a bounded column, but on 26.3 it prunes nothing on a Nullable one.
+    """set(0) is exact on a bounded column, but it prunes nothing on a Nullable one.
 
     LowCardinality(Nullable(String)) kept 977 of 977 granules under set(0) and
     4 under bloom_filter, so a Nullable column takes the bloom filter.
@@ -219,11 +219,7 @@ def test_a_column_with_no_use_case_gets_no_index(renderer):
 
 @pytest.mark.parametrize("name", ["app-type", "a/b", "1st", "select"])
 def test_an_index_name_survives_a_column_name_sql_would_choke_on(renderer, name):
-    """The templates backticked the column and left the index name bare.
-
-    `fortinet_firewall_app-type` parsed as `idx_fortinet_firewall_app` and then
-    choked on the rest, so 22 of the fleet's tables would not create.
-    """
+    """An unquoted index name with a hyphen in it stops the table being created."""
     column = Column(name=name, use_case="dimension", attribute=("not_null",))
     assert renderer.tables.index_defs(column) == [
         f"INDEX `idx_{name}` `{name}` TYPE set(0) GRANULARITY 4"

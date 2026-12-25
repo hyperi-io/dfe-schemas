@@ -74,9 +74,8 @@ __all__ = [
 def _index_name(column: str, suffix: str | None = None) -> str:
     """Quote an index name.
 
-    A bare name on a column carrying a hyphen or a slash --
-    `fortinet_firewall_app-type` -- parsed as `idx_fortinet_firewall_app` and
-    then choked on the rest.
+    Unquoted, ClickHouse reads `idx_fortinet_firewall_app-type` only up to the
+    hyphen and rejects the rest.
     """
     stem = f"idx_{column}" if suffix is None else f"idx_{column}_{suffix}"
     return quote_ident(stem, what="index name")

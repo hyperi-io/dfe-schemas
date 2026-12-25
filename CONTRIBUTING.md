@@ -85,9 +85,9 @@ Without docker those tests skip, and in CI they fail instead.
 | Don't | Do | Why |
 |-------|----|-----|
 | Trust `make render` to mean an index string is valid | Run `tests/test_tokenizers.py` | The renderer takes any tokenizer name. The test checks each against a list read off `system.tokenizers`, so read it again on a version bump |
-| Edit a published version entry | Add a new entry, as a complete snapshot | Consumers pin versions independently, so an in-place edit changes what an already-pinned consumer resolves. `generate_meta_schemas.py` rejects it |
+| Edit a published version entry | Add a new entry, as a complete snapshot | Consumers pin versions independently, so an in-place edit changes what an already-pinned consumer resolves. `generate_meta_schemas.py` rejects it for a meta schema it generates, and review catches the rest |
 | Merge a table and expect a deployment to get it | Release the wheel, raise the floor in dfe-engine, relock, release the engine | Nothing reads this repo directly. The engine image ships the wheel its lock pins, so the engine release is what puts an object in front of a deployment |
-| Wrap an `ORDER BY` key in `Nullable` | Leave it bare, or mark it `not_null` | `_sorting_key` rejects a Nullable key rather than dropping it |
+| Wrap an `ORDER BY` key in `Nullable` | Leave it bare, or mark it `not_null` | `_sorting_key` rejects a Nullable key rather than dropping it. A `Nullable(JSON)` column is fine on a current ClickHouse |
 | Point `PY` at a bare `python` | Leave it at `uv run python`, or name an interpreter with dfe-engine installed | A bare `python` is absent on a stock Linux box |
 
 The invariants below are checks, not conventions. Without each one, the failure looks like success.

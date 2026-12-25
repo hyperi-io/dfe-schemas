@@ -362,7 +362,7 @@ Cardinality is how many distinct values the column holds. It is one declaration 
 | `high` | plain | `bloom_filter`, bounded and probabilistic |
 | `unknown` *(default)* | plain | `bloom_filter` |
 
-`unknown` is the honest default. Nobody re-reviews a field that looks decided. An uncounted column gets no dictionary, and an index with a cost that doesn't grow with the column.
+`unknown` is the honest default. Nobody re-reviews a field that looks decided, so a column nobody has counted says so and gets the safe way to be wrong: no dictionary, and an index with a cost that doesn't grow with the column.
 
 Measure it rather than guess it. An Elasticsearch index template has no cardinality, so dfe-engine's template importer leaves an imported column `unknown`, and so is every column of `meta/elastic/ecs.yaml`. The importer's one exception is a `constant_keyword`, which it reads as `low` because it holds one value.
 
@@ -459,7 +459,7 @@ Each use case renders the index below on the ClickHouse the stack pins. Read the
 
 `range`: Stores min and max per granule.
 
-`word_search`: Text index, row-level filtering.
+`word_search`: Text index (ClickHouse 26.2 and later), row-level filtering.
 
 `substring_search`: Character n-gram text index for substring matching.
 
@@ -473,7 +473,7 @@ The catalogue holds one answer per use case. `tokenbf_v1` and `ngrambf_v1` are n
 | --- | --- | --- |
 | One id, hash or user among millions | `exact_match` on a `string` or `uuid` | `col = 'x'`, `col IN (...)` |
 | One IP address | `exact_match` on an `ip` | `src_ip = toIPv6('10.1.2.3')` |
-| A value inside an array column | `exact_match`, with `ch_override: Array(...)` | `has(col, 'x')`, `hasAny`, `hasAll` |
+| A value inside an array column | `exact_match` on its element, `ch_override: Array(...)` | `has(col, 'x')`, `hasAny`, `hasAll` |
 | A numeric id or event code with many values | `exact_match` on an `integer` | `col = 4624` |
 | A handful of values, filtered and grouped | `dimension`, with `cardinality: low` | `col = 'error'`, `GROUP BY col` |
 | A time window, a numeric range, an address range | `range` | `col > 100`, or a `BETWEEN` |
@@ -481,8 +481,6 @@ The catalogue holds one answer per use case. `tokenbf_v1` and `ngrambf_v1` are n
 | A fragment of at least 3 characters | `substring_search` | `col LIKE '%efuse%'` |
 | A key or value in a map | `key_search` | `mapContainsKey(col, 'k')`, `has(mapValues(col), 'v')` |
 | The nearest embeddings | `similarity_search(<dims>)` | `ORDER BY cosineDistance(col, [...]) LIMIT 10` |
-
-On an array column, declare `exact_match` on the element's primitive.
 
 A vector search with a narrow `WHERE` can return fewer than the `LIMIT`: ClickHouse takes the index's k nearest, then filters them.
 
@@ -504,11 +502,11 @@ The `expr` field holds directives, emitted as ClickHouse column comments. The Ru
 | `@skip` | Leave the column out of the insert | `@skip` | Yes |
 | `@coerce: category` | Override the type category for coercion | `@coerce: IPv4` | Parsed, then ignored with a warning: no encoder reads it |
 | `@generated: expr` | Descriptive: ClickHouse generates via DEFAULT | `@generated: now64(3)` | No |
-| `@captured: payload` | Descriptive: the loader's capture mode fills the column | `@captured: raw_payload` | No |
+| `@captured: payload` | Descriptive: a capture column, in older header versions | `@captured: raw_payload` | No |
 
 `@generated` describes a DEFAULT, MATERIALIZED or ALIAS clause the column's `default:` and `attribute:` fields declare. The loader omits the field because it reads that clause's kind from `system.columns` (`default_kind`), not because it parsed the `@generated:` text. dfe-loader's `docs/clickhouse/ddl-directives.md` has the full mechanism: <https://github.com/hyperi-io/dfe-loader/blob/main/docs/clickhouse/ddl-directives.md>.
 
-In the header profiles `_raw` and `_json` are `@captured`: what they hold depends on the loader's capture mode. A `@source` on `_json` makes the loader read that field instead, as the dead-letter table's does.
+In the current header profiles `_raw` and `_json` have no directive: what they hold depends on the loader's capture mode. A `@source` on `_json` makes the loader read that field instead, as the dead-letter table's does.
 
 dfe-loader's config beats a column comment. A `column_directives` entry overrides the directive on that column, and `_org_id` is filled from `routing.org_id_field` alone, never from a directive.
 
@@ -862,7 +860,7 @@ No pin (`meta_schema_version: null`) takes the file's `current` marker.
 | Source disabled | No DDL change: the table stays and takes no data |
 | Source deleted | Table kept: `DROP TABLE` by hand if needed |
 
-A modified field is never retyped. Its index moves to the one it declares, and the table's TTL moves to its version's.
+A modified field is never retyped.
 
 ## Working in this repo
 

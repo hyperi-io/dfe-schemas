@@ -268,9 +268,9 @@ def test_whitespace_outside_quotes_still_collapses(one, two):
     assert checksum([one]) == checksum([two])
 
 
-# Each rendered literal was applied to ClickHouse 26.3.42.3 and read back from
-# system.columns equal to the comment. The trailing and quote rows were refused
-# with code 62, and the escape row stored a tab, before backslashes were doubled.
+# ClickHouse stores each of these literals as the comment beside it. With a
+# single backslash it rejects the trailing and quote rows and stores a tab for
+# the escape row.
 @pytest.mark.parametrize(
     ("comment", "literal"),
     [

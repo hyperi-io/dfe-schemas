@@ -179,7 +179,7 @@ def _insert_events(
 def _roll_up(server: ClickHouse, d1: str, d2: str) -> None:
     """Write the two days through the rollup views into both tables, as the views' refreshes do.
 
-    The SELECT is wrapped in a subquery: 26.3 refuses a parameterised view that
+    The SELECT is wrapped in a subquery: ClickHouse rejects a parameterised view that
     calls another as the direct source of an INSERT (code 46).
     """
     end = server.scalar(f"SELECT toString(toDate('{d2}') + 1)")
@@ -381,7 +381,7 @@ def test_the_daily_table_keeps_four_hundred_days(deployed):
 
 
 def test_the_reader_role_holds_select_over_both_tables(deployed):
-    """26.3 folds each table's own GRANT into the role's database-wide one, so either row counts."""
+    """ClickHouse folds each table's own GRANT into the role's database-wide one, so either row counts."""
     grants = deployed.rows(
         "SELECT ifNull(table, '*') AS table FROM system.grants "
         f"WHERE role_name = '{READER}' AND access_type = 'SELECT' AND database = '{DB}'"

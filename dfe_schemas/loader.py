@@ -8,11 +8,8 @@
 
 """The reader dfe-schemas needs to check its own content.
 
-``make validate`` needed dfe-engine importable, so the source of truth could
-not validate itself without its consumer -- a cycle, and one that got worse the
-moment this package became the only place a table is defined. This module is
-the loader vendored back in: version trees, the two column shapes, the type
-registry and header composition.
+It holds the version trees, the two column shapes, the type registry and header
+composition, so nothing here needs dfe-engine to load a definition.
 
 Two column shapes meet here. ``tables/**`` are written in exact ClickHouse
 types, because their columns are engine state and telemetry with nothing to map

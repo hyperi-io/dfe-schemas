@@ -118,7 +118,7 @@ The forms a definition takes:
 | Version tree | Complete column snapshots by version |
 | Flat list | A column list with no versions |
 
-`ch_type` bypasses the primitive mapping and resolves NOT NULL, which is what a sorting key needs. In a version tree each entry is a complete column snapshot, not a delta, and `current` names the default.
+`ch_type` bypasses the primitive mapping and resolves NOT NULL, which is what a sorting key needs. `current` names a version tree's default.
 
 A file mixing `ch_type` and `type` is rejected rather than half-read.
 

@@ -236,11 +236,11 @@ Each field's type and default:
 
 `synthetic`: Synthetic data hints (see [Synthetic data hints](#synthetic-data-hints)). The schema loader and DDL generation ignore it.
 
-A column definition in a dfe-schemas file takes no `index`: the loader rejects one, and `use_case` picks the index. A derived schema's column can override it with `index`. dfe-engine takes an `index` on a source's columns, an exact index TYPE and GRANULARITY that wins over `use_case`.
+A column definition in a dfe-schemas file takes no `index`: the loader rejects one, and `use_case` picks the index. An entry in a derived schema's `select` can set `index` to another use case (`exact_match`, `range`) or to `none`. An `index` on a source's column in dfe-engine is a different thing: the index TYPE and GRANULARITY as ClickHouse takes them, and it wins over `use_case`.
 
 ### Synthetic data hints
 
-dfe-engine's synthetic data generator reads an optional `synthetic:` mapping on a column when it produces data from this schema: a continuous inbound stream for demos, and repeatable data for testing. The schema loader ignores the key, so hints never affect validation or DDL. Hints apply in priority order -- `static`, `values`, `templates`, `provider`, `minimum` and `maximum`, then `format` -- and a column without hints falls back to the engine's heuristics on its name and type.
+dfe-engine's synthetic data generator reads an optional `synthetic:` mapping on a column when it produces data from this schema: a continuous inbound stream for demos, and repeatable data for testing. The schema loader ignores the key, so hints never affect validation or DDL. Hints apply in priority order (`static`, `values`, `templates`, `provider`, `minimum` and `maximum`, then `format`) and a column without hints falls back to the engine's heuristics on its name and type.
 
 | Hint | Type | Description |
 | --- | --- | --- |
@@ -362,7 +362,7 @@ Cardinality is how many distinct values the column holds. It is one declaration 
 | `high` | plain | `bloom_filter`, bounded and probabilistic |
 | `unknown` *(default)* | plain | `bloom_filter` |
 
-`unknown` is the honest default. Nobody re-reviews a field that looks decided, so a column nobody has counted says so, and gets the safe way to be wrong: no dictionary, and an index with a cost that doesn't grow with the column.
+`unknown` is the honest default. Nobody re-reviews a field that looks decided. An uncounted column gets no dictionary, and an index with a cost that doesn't grow with the column.
 
 Measure it rather than guess it. An Elasticsearch index template has no cardinality, so dfe-engine's template importer leaves an imported column `unknown`, and so is every column of `meta/elastic/ecs.yaml`. The importer's one exception is a `constant_keyword`, which it reads as `low` because it holds one value.
 
@@ -492,7 +492,7 @@ An address range is a `BETWEEN` on the two ends, such as `ip BETWEEN toIPv6('10.
 
 ## DFE expressions
 
-The `expr` field holds directives, emitted as ClickHouse column comments. The Rust loader reads them back from `system.columns` at runtime and parses the six names in `DIRECTIVE_NAMES` (dfe-loader `src/column_meta/mod.rs`): `@skip`, `@default`, `@source`, `@renamed`, `@computed` and `@coerce`. `@generated` and `@config` are not among them, so the loader drops both as unknown directives.
+The `expr` field holds directives, emitted as ClickHouse column comments. The Rust loader reads them back from `system.columns` at runtime and parses the six names in `DIRECTIVE_NAMES` (dfe-loader `src/column_meta/mod.rs`): `@skip`, `@default`, `@source`, `@renamed`, `@computed` and `@coerce`. `@generated` and `@captured` are not among them, so the loader fills nothing from either.
 
 | Directive | Purpose | Example | Loader-parsed |
 | --- | --- | --- | --- |
@@ -504,11 +504,11 @@ The `expr` field holds directives, emitted as ClickHouse column comments. The Ru
 | `@skip` | Leave the column out of the insert | `@skip` | Yes |
 | `@coerce: category` | Override the type category for coercion | `@coerce: IPv4` | Parsed, then ignored with a warning: no encoder reads it |
 | `@generated: expr` | Descriptive: ClickHouse generates via DEFAULT | `@generated: now64(3)` | No |
-| `@config: path` | Descriptive: mapping is configurable | `@config: routing.org_id_field` | No |
+| `@captured: payload` | Descriptive: the loader's capture mode fills the column | `@captured: raw_payload` | No |
 
-`@generated` describes a DEFAULT, MATERIALIZED or ALIAS clause the column's `default:` and `attribute:` fields declare. The loader omits the field because it reads that clause's kind from `system.columns` (`default_kind`), not because it parsed the `@generated:` text. `@config` records that another field's value comes from loader config (`routing.org_id_field`) rather than a fixed name, and the loader never reads the comment's path to resolve it. dfe-loader's `docs/clickhouse/ddl-directives.md` has the full mechanism: <https://github.com/hyperi-io/dfe-loader/blob/main/docs/clickhouse/ddl-directives.md>.
+`@generated` describes a DEFAULT, MATERIALIZED or ALIAS clause the column's `default:` and `attribute:` fields declare. The loader omits the field because it reads that clause's kind from `system.columns` (`default_kind`), not because it parsed the `@generated:` text. dfe-loader's `docs/clickhouse/ddl-directives.md` has the full mechanism: <https://github.com/hyperi-io/dfe-loader/blob/main/docs/clickhouse/ddl-directives.md>.
 
-In the header profiles `_raw` and `_json` have no directive: what they hold depends on the loader's capture mode. A `@source` on `_json` makes the loader read that field instead, as the dead-letter table's does.
+In the header profiles `_raw` and `_json` are `@captured`: what they hold depends on the loader's capture mode. A `@source` on `_json` makes the loader read that field instead, as the dead-letter table's does.
 
 dfe-loader's config beats a column comment. A `column_directives` entry overrides the directive on that column, and `_org_id` is filled from `routing.org_id_field` alone, never from a directive.
 
@@ -548,7 +548,7 @@ A source names its profile and pins a version:
 # In the Source YAML:
 header:
   type: timeseries          # Profile name
-  version: "1.0.0"          # Pin to specific profile version
+  version: "1.0.4"          # Pin to specific profile version
 ```
 
 Profile columns come first and source columns follow. A source column that repeats a profile column's name is dropped with a warning, and the profile's column is kept.
@@ -664,7 +664,7 @@ A source wires the layers in its schema block:
 source: windows_audit
 header:
   type: timeseries
-  version: "1.0.0"
+  version: "1.0.4"
 schema:
   meta_schema: meta/windows_audit.yaml        # Layer 2: base columns
   meta_schema_version: "2.1.0"                # Pin meta schema version
@@ -737,13 +737,16 @@ Clauses follow ClickHouse's order: `ENGINE`, `PARTITION BY`, `PRIMARY KEY` and `
 
 ### Table SETTINGS
 
-`index_granularity` is emitted when: always. Value: `DDLConfig.index_granularity`.
+The settings a rendered CREATE TABLE names, and the tables that get each:
 
-`ttl_only_drop_parts` is emitted when: the table has a TTL and `ttl_only_drop_parts` is true. Value: `1` when every TTL column appears in the `PARTITION BY` expression, else `0`. An unaligned TTL then deletes rows instead of dropping parts, because a part is dropped once every row in it has expired.
+| Setting | On which table | Value |
+| --- | --- | --- |
+| `index_granularity` | Every one | `DDLConfig.index_granularity` |
+| `ttl_only_drop_parts` | One with a TTL | `1` when its TTL aligns with the partition key, else `0` |
+| `merge_max_dynamic_subcolumns_in_wide_part` | One with a `JSON` column, or a type wrapping it | `JSON_TABLE_SETTINGS` in `dfe_schemas/deploy_defaults.py` |
+| `min_bytes_for_wide_part` | The same | `268435456` (256 MiB), from `JSON_TABLE_SETTINGS` |
 
-`merge_max_dynamic_subcolumns_in_wide_part` is emitted when: any column resolves to `JSON` or a type wrapping it. Value: `JSON_TABLE_SETTINGS` in `dfe_schemas/deploy_defaults.py`.
-
-`min_bytes_for_wide_part` is emitted when: any column resolves to `JSON` or a type wrapping it. Value: `268435456` (256 MiB), also from `JSON_TABLE_SETTINGS`.
+A TTL aligns when every column in it appears in the `PARTITION BY` expression. At `1` ClickHouse drops a part once every row in it has expired, and at `0` it deletes the expired rows. `DDLConfig.ttl_only_drop_parts` set to false leaves the setting out.
 
 Uncapped, a merge over a JSON column with free-form keys writes one stream per dynamic subcolumn and runs ClickHouse out of memory. A Wide part stores each subcolumn in its own files, so a merge over Wide JSON parts holds a buffer for every one of them. A loader flush of about 10 MiB sits on the default 10 MiB Wide threshold, and a backlog of those merges fails on an 8 GiB replica. Below 256 MiB, parts stay Compact: one file, and a merge needs much less memory. Above it they go Wide, where single-path reads are faster.
 
@@ -827,23 +830,23 @@ Versions take the `MAJOR.MINOR.PATCH` form with SchemaVer meanings:
 | --- | --- | --- | --- |
 | `model` | Major | Column removed, type changed, ORDER BY changed | Manual review |
 | `addition` | Minor | Column added, default expression added | Applied automatically (`ALTER TABLE ADD COLUMN`) |
-| `revision` | Patch | Comment updated, attribute changed | A new comment is applied in place |
+| `revision` | Patch | Comment updated, attribute changed | Comment applied in place, attribute left as drift |
 
 Different sources can pin different versions from the same file:
 
 ```yaml
-# Source A: pinned to header v1.0.0
+# Source A: pinned to header v1.0.4, meta v1.0.0
 header:
   type: timeseries
-  version: "1.0.0"
+  version: "1.0.4"
 schema:
   meta_schema: meta/syslog.yaml
   meta_schema_version: "1.0.0"
 
-# Source B: pinned to header v1.0.0, meta v1.0.1
+# Source B: pinned to header v1.0.4, meta v1.0.1
 header:
   type: timeseries
-  version: "1.0.0"
+  version: "1.0.4"
 schema:
   meta_schema: meta/syslog.yaml
   meta_schema_version: "1.0.1"
@@ -936,7 +939,7 @@ The envelope columns are declared once in `additional/snapshot/envelope.yaml` an
    source: my_new_source
    header:
      type: timeseries
-     version: "1.0.0"
+     version: "1.0.4"
    schema:
      meta_schema: meta/my_new_source.yaml
      meta_schema_version: "1.0.0"

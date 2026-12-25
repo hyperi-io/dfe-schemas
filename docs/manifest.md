@@ -155,7 +155,7 @@ Each entry under `objects` takes these keys:
 
 `topology`: `resolved` for an object with DDL that differs by ClickHouse platform, `fixed` for one that is the same everywhere. ClickHouse access objects and Kafka topics are `fixed`. The reader checks the value, and nothing renders by it: the platform comes from the renderer's caller.
 
-`additive`: Whether a new column may be added to the live object automatically. On a manifest table a changed column type or codec, ORDER BY, PARTITION BY or TTL is drift either way and is left as it is. `dfe schema apply --allow-drift` applies a column type or TTL change, and a new default retention moves the TTL of a table that follows it.
+`additive`: On a table, whether a new column may be added to the live one automatically. A changed column type or codec, ORDER BY, PARTITION BY or TTL is drift either way and is left as it is, with two ways round it. A new default retention moves the TTL of each table that follows it, and `dfe schema apply --allow-drift` applies a column type or TTL change.
 
 `optional`: The apply may skip this object without failing the pass.
 

@@ -26,4 +26,4 @@ A deployment's full topic set is the bootstrap set plus a landing topic for ever
 
 The engine's Kafka user can create, alter and delete topics. Altering raises a partition count when a source's throughput grows and destroys no record.
 
-Where the engine manages topics, deleting a source removes the topics its deploys created and the records on them. Dropping a transform removes the `_load` topic once the transform has stopped and every record on it is read. dfe-infra grants the engine Delete on every topic, so its credential is worth protecting.
+Where the engine manages topics, deleting a source removes the topics its deploys created and the records on them. Dropping a transform removes the `_load` topic once the transform has stopped and every record on it is read. dfe-infra grants the engine Delete on every topic, so whoever holds its credential can delete any topic.

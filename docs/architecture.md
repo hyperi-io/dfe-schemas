@@ -105,7 +105,7 @@ flowchart LR
 4. **dfe-engine** reads the pinned wheel at boot, takes the schema lock, and compares each checksum with `dfe.schema_migrations` and the live server. It applies what is absent or additively changed and records the dfe-schemas version each object came from.
 5. **dfe-loader** reads the deployed columns from ClickHouse's `system.columns`, never from this repo.
 
-A change to a table, view, role or topic reaches a deployment only through an engine release. The engine image ships the wheel its `uv.lock` pins, and nothing reads this repository directly. A change to the catalogue's `detect` blocks reaches one through a dfe-transform-elastic release, which builds its marker table from the wheel version it pins.
+A change to a table, view, role or topic reaches a deployment through an engine release: the engine image ships the wheel its `uv.lock` pins, and nothing reads this repository directly. A deployment that sets `DFE_ENGINE_SCHEMAS_DIR` reads its copy of the trees instead. A change to the catalogue's `detect` blocks reaches one through a dfe-transform-elastic release, which builds its marker table from the wheel version it pins.
 
 ## Components
 
@@ -117,11 +117,11 @@ The three parts inside dfe-schemas, and the page on each:
 | Definitions | The YAML and SQL trees | [definitions.md](definitions.md) |
 | Renderer | Statements for one platform, with a checksum | [renderer.md](renderer.md) |
 
-The manifest is `manifest.yaml` and the renderer is `dfe_schemas.render`. The definition trees are `tables/`, `views/`, `roles/`, `topics/`, `common-header/`, `meta/`, `hunts/`, `dlq/`, `derived/` and `additional/`.
+The manifest is `manifest.yaml` and the renderer is `dfe_schemas.render`. The definition trees are `tables/`, `views/`, `roles/`, `topics/`, `common-header/`, `meta/`, `hunts/`, `dlq/`, `derived/`, `additional/`, `sources/`, `catalogue/`, `compat-profiles/` and `registries/`.
 
 ## External dependencies
 
-Each dependency and whether another can stand in for it. dfe-engine declares `dfe-schemas` by range in its `pyproject.toml`.
+What dfe-schemas needs around it. dfe-engine declares the wheel by range in its `pyproject.toml`.
 
 | Dependency | Needed for | Swappable |
 |---|---|---|
@@ -142,9 +142,9 @@ dfe-engine rejects a self-hosted server missing any of these at startup. The con
 
 ## Design considerations
 
-Security: A `CREATE TABLE` puts its database, table and column names, and the index names built from a column, through `quote_ident`, which rejects anything that could end a statement early. A table's `indexes` lines go in as written. A database name must be a bare identifier. Roles and grants are definitions like any table, so access changes are reviewed in the same PR as the schema.
+Security: A `CREATE TABLE` puts its database, table and column names, and the index names built from a column, through `quote_ident`, which rejects anything that could end a statement early. A definition's raw clauses go in as written: `order_by`, `partition_by`, `indexes`, `default`, `codec`, `ch_type` and the engine arguments. `CREATE DATABASE` takes a bare identifier alone. Roles and grants are definitions like any table, so access changes are reviewed in the same PR as the schema.
 
-Reliability: Every statement converges: an `IF NOT EXISTS` creates and an `ALTER` re-asserts mutable state. A dependency declared later than its user is rejected, because that apply fails on a fresh cluster and succeeds on every re-run.
+Reliability: Every statement can run twice: an `IF NOT EXISTS` creates, a view is replaced, and a role, settings profile or quota is altered back to its definition. A dependency declared later than its user is rejected, because that apply fails on a fresh cluster and succeeds on every re-run.
 
 Operations: A published schema version is immutable. A change is a new version entry, so a pinned consumer keeps what it resolved.
 
@@ -152,7 +152,7 @@ Performance: Each column's use case picks its skip index from `registries/ddl.ya
 
 ## Why it's built this way
 
-One list, one applier: What a deployment creates is in one file. Adding a table is a manifest entry and a definition, never engine code, a Job or an init container.
+One list, one applier: The core objects a deployment creates are in one file. Adding a table is a manifest entry and a definition, never engine code, a Job or an init container.
 
 `Replicated` engines everywhere: A literal plain engine is accepted on a cluster and lands on one replica, where every query succeeds and the answer depends on which node answered. So there is one engine form, and no plain fallback.
 

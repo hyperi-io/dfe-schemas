@@ -6,13 +6,13 @@ They are here for the same reason every other schema is: one definition, in one 
 
 ## Usage rollup
 
-The `usage/` tables hold the numbers a deployment is licensed on: `cores_deployed`, `node_cores`, `ingested_bytes` and `events_per_second`. `usage_minute` keeps one row per metric, scope and UTC minute for 7 days. `usage_daily` keeps each UTC day for 400 days: the sum of the bytes, and the highest minute of the other three. Refreshable views fill both every 5 minutes.
+The `usage/` tables hold the numbers a deployment is licensed on: `cores_deployed`, `node_cores`, `ingested_bytes` and `events_per_second`. `usage_minute` holds each metric and scope by UTC minute for 7 days. `usage_daily` holds each UTC day for at least 400 days: the sum of the bytes, and the highest minute of the other three. Refreshable views fill both every 5 minutes. A refresh appends a new row for a period it recomputes, so read both tables with `FINAL` or `argMax(value, computed_at)`.
 
 `ingested_bytes` and `events_per_second` have a row per org and one for the whole deployment, under an empty `_org_id`. The core counts have the deployment row alone. `dfe_schemas.usage` names every metric and every telemetry name the views read.
 
 ## Definition files
 
-The file has the same version tree as the rest of the repo: `current` names the default version, and each version entry is a complete snapshot. A version entry holds `table` (the DDL clauses), `columns`, and optionally `materialized_view`.
+Each file under `tables/` has the same version tree as the rest of the repo: `current` names the default version, and each version entry is a complete snapshot. A version entry holds `table` (the DDL clauses), `columns`, and optionally `materialized_view`.
 
 ```yaml
 current: "1.0.0"
@@ -96,6 +96,8 @@ Each entry under `columns` takes these keys:
 `max_dynamic_paths`: Typed sub-paths a `JSON` column holds before the rest spill to a shared map. `inherit` reads the value from the common header's `_json`.
 
 Nested inside a type, `LowCardinality` is part of it and stays in `ch_type` (`Map(LowCardinality(String), String)`). A top-level wrapper is declared as `cardinality: low`.
+
+## Materialised views
 
 `materialized_view` declares a view with no columns to reconcile, just a SELECT. `to` names the target table, and `{db}` in `select` is substituted at apply time.
 

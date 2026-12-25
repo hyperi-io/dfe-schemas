@@ -6,7 +6,7 @@ The fixed lists dfe-engine validates and renders against live in `registries/`, 
 
 `types.yaml` lists column primitives and their ClickHouse type, codec and nullability, plus use-case, attribute and `ch_override` rules, and the labels and override options a schema form offers. dfe-engine reads it to validate columns and to serve the schema form's vocabulary, and the renderer reads it for DDL.
 
-`ddl.yaml` lists the DDL catalogue: table defaults (index granularity, partition column and functions) and the index each use case renders. The renderer reads it.
+`ddl.yaml` is the DDL catalogue: table defaults (index granularity, partition column and functions) and the index each use case renders. The renderer reads it.
 
 `field-maps/<standard>/_default.yaml` lists the default field map for each view standard: `cim`, `ecs`, `ocsf` and `sigma`. dfe-engine seeds its field-map store from it.
 
@@ -16,4 +16,4 @@ The fixed lists dfe-engine validates and renders against live in `registries/`, 
 
 `make validate` checks every `engines.yaml` entry and loads `types.yaml` through dfe-engine's registry. `make test` checks the rest.
 
-An entry in `ddl.yaml` renders as `INDEX <name> <expression> TYPE <type> GRANULARITY <n>`. `expression` defaults to `{col}`, the backticked column, `suffix` is appended to the index name for a use case that needs two indexes, and `{dims}` in `type` is the use case's argument, as in `similarity_search(768)`. `indexes` is a list, or `by_cardinality` with a list each for `low`, `high` and `unknown`. An entry's `when_nullable` replaces it on a column with a Nullable type, because `set(0)` prunes nothing on a Nullable column.
+An entry in `ddl.yaml` renders as `INDEX <name> <expression> TYPE <type> GRANULARITY <n>`. `expression` defaults to `{col}`, the backticked column, `suffix` is appended to the index name for a use case that needs two indexes, and `{dims}` in `type` is the use case's argument, as in `similarity_search(768)`. `indexes` is a list, or `by_cardinality` with a list each for `low`, `high` and `unknown`. An entry's `when_nullable` gives the type and granularity for a Nullable column, because `set(0)` prunes nothing on a Nullable column.

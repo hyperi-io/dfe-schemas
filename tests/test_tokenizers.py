@@ -36,19 +36,26 @@ from tests.conftest import schema_yaml
 
 ROOT = Path(dfe_schemas.schemas_root())
 
-# Version-bound: `SELECT name FROM system.tokenizers` on ClickHouse 26.3.32.14,
+# Version-bound: `SELECT name FROM system.tokenizers` on ClickHouse 26.8.66.20,
 # the version the tree targets. Re-read it off the server on a version bump,
 # because a list wider than the server's permits what the server refuses.
 VALID = frozenset(
     {
         "array",
+        "asciiCJK",
+        "chinese",
+        "icu",
+        "japanese",
+        "keyword",
         "ngrambf_v1",
         "ngrams",
         "sparseGrams",
         "sparse_grams",
         "splitByNonAlpha",
+        "splitByRegexp",
         "splitByString",
         "tokenbf_v1",
+        "unicodeWord",
         "unicode_word",
     }
 )

@@ -30,6 +30,12 @@ The CIM map takes the dataset off the names `splunk_cim` writes so `Processes.us
 
 The ECS map's `auditd` step fits the records of Elastic's `auditd` integration, which the auditd parser in dfe-transform-elastic also writes. The `auditd_manager` integration joins an event's records into one so rules that test a single record's `type` don't match its data.
 
+A `values` table, limited the same way, is for a field whose values the events hold under other words. It maps each value a rule writes to the one the events hold, and applies before any rename. A rule testing any other value is rejected. The `sigma` map and the `ecs` steps for Linux and macOS read Sysmon's `Initiated` as `egress` or `ingress` with one. The `ecs_windows` mapping does that itself.
+
+```yaml
+- values: {Initiated: {"true": egress, "false": ingress}}
+```
+
 ## Sigma log sources
 
 A product's list in the `sigma` block can also hold a `log_sources` step, which renames nothing. It says which of a source's events each Sigma log source means, and dfe-engine ANDs that test into the compiled rule.

@@ -129,9 +129,12 @@ mappings:
   uri: url_original
 # The steps that rename a Sigma rule's fields to this standard's (docs/registries.md).
 sigma:
-  "*": []
+  # The network_direction column holds a direction, not Sysmon's Initiated.
+  "*":
+    - values: &direction {Initiated: {"true": egress, "false": ingress}}
   # A log_sources step says which events each Sigma log source means, in Sysmon's names.
   windows:
+    - values: *direction
     - log_sources:
         - {category: process_creation, where: [{Channel: &sysmon Microsoft-Windows-Sysmon/Operational, EventID: 1}, {Channel: Security, EventID: 4688}]}
         - {category: registry_set, where: [{Channel: *sysmon, EventID: 13}]}
@@ -218,6 +221,7 @@ sigma:
         - {service: ntfs, where: [{Channel: Microsoft-Windows-Ntfs/Operational}]}
         - {service: sense, where: [{Channel: Microsoft-Windows-SENSE/Operational}]}
   linux:
+    - values: *direction
     - log_sources:
         - {category: process_creation, where: [{Channel: Linux-Sysmon/Operational, EventID: 1}]}
         - {category: network_connection, where: [{Channel: Linux-Sysmon/Operational, EventID: 3}]}

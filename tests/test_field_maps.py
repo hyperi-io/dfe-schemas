@@ -108,6 +108,9 @@ def _step_faults(step: object) -> list[str]:
         faults = [f"key {key!r}" for key in step.keys() - {"log_sources"}]
         entries = step["log_sources"] or [{}]
         return faults + [fault for entry in entries for fault in _log_source_faults(entry)]
+    if "values" in step:
+        faults = [f"key {key!r}" for key in step.keys() - {"values", "category", "service"}]
+        return faults + _value_faults(step["values"])
     faults = [f"key {key!r}" for key in step.keys() - {"fields", "prefixes", "category", "service"}]
     if ("fields" in step) == ("prefixes" in step):
         return [*faults, "takes one of fields and prefixes"]
@@ -117,6 +120,23 @@ def _step_faults(step: object) -> list[str]:
     for field, targets in (step["fields"] or {"no fields": ""}).items():
         names = targets if isinstance(targets, list) else [targets]
         faults += [f"{field}: {name!r}" for name in names or [""] if not _TARGET.fullmatch(name)]
+    return faults
+
+
+def _value_faults(values: object) -> list[str]:
+    if not isinstance(values, Mapping) or not values:
+        return [f"values {values!r}"]
+    faults = []
+    for field, held in values.items():
+        if not isinstance(held, Mapping) or not held:
+            faults.append(f"{field}: {held!r}")
+            continue
+        # Unquoted, true and false reach the engine as booleans, which it rejects.
+        faults += [
+            f"{field}: {written!r}: {value!r}"
+            for written, value in held.items()
+            if not (isinstance(written, str) and isinstance(value, str) and value)
+        ]
     return faults
 
 
@@ -164,6 +184,11 @@ def test_a_sigma_block_names_its_products_and_well_formed_steps(standard: str):
         {"fields": {"a0": []}},
         {"fields": {"a0": "process.args[x]"}},
         {"fields": {"a0": "process.args"}, "servise": "auditd"},
+        {"values": {}},
+        {"values": {"Initiated": {}}},
+        {"values": {"Initiated": "egress"}},
+        {"values": {"Initiated": {True: "egress"}}},
+        {"values": {"Initiated": {"true": "egress"}}, "fields": {"a": "b"}},
         {"log_sources": []},
         {"log_sources": [{"where": []}]},
         {"log_sources": [{"category": "x"}]},
@@ -187,7 +212,7 @@ def test_an_endpoint_rename_lands_on_the_column_the_sigma_map_names():
     # The sigma map has no default for these two.
     mapped |= {"CommandLine": "process_command_line", "User": "user_name"}
     for product in ("linux", "macos"):
-        fields = _ecs_steps(product)[0]["fields"]
+        fields = next(step["fields"] for step in _ecs_steps(product) if "fields" in step)
         assert {f: t.replace(".", "_") for f, t in fields.items()} == {f: mapped[f] for f in fields}
 
 

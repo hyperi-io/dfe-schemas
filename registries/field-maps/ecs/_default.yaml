@@ -140,6 +140,8 @@ sigma:
         - {service: weird, where: [{data_stream.dataset: zeek.weird}, {event.dataset: zeek.weird}]}
         - {service: x509, where: [{data_stream.dataset: zeek.x509}, {event.dataset: zeek.x509}]}
   macos:
+    # An event holds the direction of a connection, not Sysmon's Initiated.
+    - values: &direction {Initiated: {"true": egress, "false": ingress}}
     - fields: &endpoint
         CommandLine: process.command_line
         CurrentDirectory: process.working_directory
@@ -158,10 +160,13 @@ sigma:
         SourceHostname: source.domain
         SourceIp: source.ip
         SourcePort: source.port
+    # A parser writes event.category and event.type as lists, so both are read as text
+    # and by their first item.
     - log_sources:
-        - {category: process_creation, where: [{event.category: process, event.type: start}]}
-        - {category: file_event, where: [{event.category: file, event.type: creation}]}
+        - {category: process_creation, where: [{event.category: process, event.type: start}, {"event.category[0]": process, "event.type[0]": start}]}
+        - {category: file_event, where: [{event.category: file, event.type: creation}, {"event.category[0]": file, "event.type[0]": creation}]}
   linux:
+    - values: *direction
     - fields: *endpoint
     - service: auditd
       fields:
@@ -187,9 +192,9 @@ sigma:
         nametype: auditd.log.nametype
         unit: auditd.log.unit
     - log_sources:
-        - {category: process_creation, where: [{event.category: process, event.type: start}]}
-        - {category: network_connection, where: [{event.category: network, event.type: start}]}
-        - {category: file_event, where: [{event.category: file, event.type: creation}]}
+        - {category: process_creation, where: [{event.category: process, event.type: start}, {"event.category[0]": process, "event.type[0]": start}]}
+        - {category: network_connection, where: [{event.category: network, event.type: start}, {"event.category[0]": network, "event.type[0]": start}]}
+        - {category: file_event, where: [{event.category: file, event.type: creation}, {"event.category[0]": file, "event.type[0]": creation}]}
         - {service: auditd, where: [{data_stream.dataset: [auditd.log, auditd_manager.auditd]}, {event.dataset: [auditd.log, auditd_manager.auditd]}]}
         - {service: auth, where: [{data_stream.dataset: system.auth}, {event.dataset: system.auth}]}
         - {service: syslog, where: [{data_stream.dataset: system.syslog}, {event.dataset: system.syslog}]}

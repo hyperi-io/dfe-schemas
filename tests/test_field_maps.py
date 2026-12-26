@@ -20,6 +20,8 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+from sigma.pipelines.splunk import splunk_cim_data_model
+from sigma.processing.transformations import FieldMappingTransformation
 
 import dfe_schemas
 from dfe_schemas.loader import compose, load_columns, load_profile, read_yaml
@@ -179,3 +181,31 @@ def test_an_auditd_rename_lands_on_a_field_of_the_shipped_auditd_source():
     assert not missing
     # The number is in `syscall`. Rules name the call, which is in `SYSCALL`.
     assert fields["SYSCALL"] == "auditd.log.SYSCALL"
+    # An existing `user.id` stops the transform's rename, and the record keeps `auditd.log.uid`.
+    assert fields["uid"] == ["user.id", "auditd.log.uid"]
+
+
+def _cim_renames(product: str) -> dict[str, str]:
+    """Return the renames a CIM rule of one product gets after `splunk_cim`."""
+    *_, pipeline, strip = read_yaml(FIELD_MAPS / "cim" / "_default.yaml")["sigma"][product]
+    assert pipeline == "splunk_cim"
+    return strip["fields"]
+
+
+def _splunk_cim_names() -> set[str]:
+    """Return every field name the installed `splunk_cim` mapping writes."""
+    return {
+        name
+        for item in splunk_cim_data_model().items
+        if isinstance(item.transformation, FieldMappingTransformation)
+        for target in item.transformation.mapping.values()
+        for name in ([target] if isinstance(target, str) else target)
+    }
+
+
+@pytest.mark.parametrize("product", sorted(_PRODUCTS["cim"]))
+def test_a_cim_rule_reads_the_name_splunk_cim_puts_the_dataset_before(product):
+    renames = _cim_renames(product)
+
+    assert renames.keys() == _splunk_cim_names()
+    assert renames == {name: name.partition(".")[2] for name in renames}

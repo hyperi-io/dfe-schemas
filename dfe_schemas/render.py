@@ -412,6 +412,10 @@ _TABLE_KEYS = frozenset(
 )
 
 
+# The keys a materialised view's entry takes.
+_VIEW_KEYS = frozenset({"name", "refresh", "select", "to"})
+
+
 def _table_spec(
     block: dict[str, Any], *, database: str, columns: list[Column], comment: str | None
 ) -> TableSpec:
@@ -550,6 +554,9 @@ class TableDDL:
             "ttl_days": spec.ttl_days,
             "ttl_columns": spec.ttl_columns,
             "partition_by": spec.partition_by,
+            "partition_column": spec.partition_column,
+            "partition_granularity": spec.partition_granularity,
+            "index_granularity": spec.index_granularity,
             "order_by": spec.order_by,
             "indexes": spec.extra_indexes,
             "projection_order_by": spec.projection_order_by,
@@ -929,6 +936,7 @@ class Renderer:
         database = self._database(obj)
         path = resolve(self._required(obj, "defines"), root=self._root)
         view = self._materialized_view_entry(obj, load_version_entry(path, require_columns=False))
+        reject_unread_keys(view, _VIEW_KEYS, what=f"{obj.id}: the materialized view in {path}")
         name = view["name"]
         select = view["select"].format(db=database)
         refresh = view.get("refresh")

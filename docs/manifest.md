@@ -119,7 +119,7 @@ The top-level keys:
 
 `parameters`: The deployment values the renderer substitutes: the data database, the default retention, Kafka tiered storage. Each names the setting that supplies it. The ClickHouse platform is not one of them: it is probed from the server.
 
-`databases`: The databases objects land in, by KEY. A key has either `parameter` (the deployment supplies the name) or `name` (fixed).
+`databases`: The databases objects land in, by KEY. An entry takes `key` and one of `parameter` (the deployment supplies the name) or `name` (fixed), and any other key is rejected.
 
 `objects`: The list.
 

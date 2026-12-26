@@ -120,6 +120,24 @@ def test_only_the_query_log_archive_is_optional(manifest):
     }
 
 
+@pytest.mark.parametrize(
+    ("declared", "match"),
+    [
+        pytest.param("    nme: dfe_meta", "'nme', which nothing reads", id="typo"),
+        pytest.param("", "one of 'parameter' and 'name'", id="neither"),
+        pytest.param(
+            "    name: dfe_meta\n    parameter: data_database",
+            "one of 'parameter' and 'name'",
+            id="both",
+        ),
+    ],
+)
+def test_a_database_that_would_land_in_the_wrong_place_is_refused(tmp_path, declared, match):
+    body = _MINIMAL.replace("objects:", f"  - key: meta\n{declared}\nobjects:")
+    with pytest.raises(ManifestError, match=match):
+        load_manifest(root=_write(tmp_path, body))
+
+
 def test_a_manifest_key_nothing_reads_is_refused_by_name(tmp_path):
     body = _MINIMAL.replace("additive: true", "additive: true\n    optonal: true", 1)
     with pytest.raises(ManifestError, match="'optonal', which nothing reads"):

@@ -52,7 +52,7 @@ sigma:
         SYSCALL: auditd.log.SYSCALL
         exe: process.executable
         comm: process.name
-        uid: user.id
+        uid: [user.id, auditd.log.uid]
         euid: user.effective.id
         cwd: process.working_directory
         proctitle: auditd.log.proctitle

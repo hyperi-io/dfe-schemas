@@ -28,7 +28,7 @@ import pytest
 import dfe_schemas
 from dfe_schemas.clickhouse import Platform
 from dfe_schemas.deploy_defaults import JSON_TABLE_SETTINGS
-from dfe_schemas.loader import Column, SchemaError
+from dfe_schemas.loader import Column, SchemaError, load_columns
 from dfe_schemas.manifest import load_manifest
 from dfe_schemas.render import (
     Renderer,
@@ -397,40 +397,93 @@ def test_a_column_cannot_be_both_materialized_and_alias(manifest):
 
 
 @pytest.mark.parametrize(
-    ("attribute", "default", "clause"),
+    ("column", "clause"),
     [
-        pytest.param((), 0, " DEFAULT 0", id="zero"),
-        pytest.param((), False, " DEFAULT False", id="false"),
-        pytest.param(("materialized",), 0, " MATERIALIZED 0", id="materialized_zero"),
+        pytest.param("{name: c, type: integer, default: 0}", " DEFAULT 0", id="zero"),
+        pytest.param("{name: c, type: integer, default: false}", " DEFAULT False", id="false"),
+        pytest.param("{name: c, ch_type: UInt8, materialized: 0}", " MATERIALIZED 0", id="exact"),
     ],
 )
-def test_an_unquoted_zero_is_an_expression(manifest, attribute, default, clause):
-    column = Column(name="c", primitive="integer", attribute=attribute, default=default)
+def test_an_unquoted_zero_in_a_file_is_an_expression(manifest, tmp_path, column, clause):
+    path = tmp_path / "t.yaml"
+    path.write_text(
+        f'current: "1.0.0"\nversions:\n  "1.0.0":\n    columns:\n      - {column}\n',
+        encoding="utf-8",
+    )
 
-    assert clause in Renderer(manifest).tables.column_def(column)
+    (loaded,) = load_columns(path)
+
+    assert clause in Renderer(manifest).tables.column_def(loaded)
 
 
-@pytest.mark.parametrize("key", ["ttl_day", "order_bye"])
-def test_a_table_block_key_nothing_reads_is_refused_by_name(tmp_path, key):
-    shutil.copytree(REPO / "registries", tmp_path / "registries")
+def _render_one(tmp_path: Path, block: str, *, kind: str = "table"):
+    """Render the one object of a tree whose definition file holds *block*."""
+    for tree in ("registries", "roles"):
+        shutil.copytree(REPO / tree, tmp_path / tree)
     (tmp_path / "tables").mkdir()
     (tmp_path / "tables/t.yaml").write_text(
-        'current: "1.0.0"\nversions:\n  "1.0.0":\n'
-        f"    table: {{name: t, {key}: 7}}\n"
-        "    columns:\n      - {name: k, ch_type: UInt8, order: 0}\n",
+        f'current: "1.0.0"\nversions:\n  "1.0.0":\n    {block}\n'
+        "    columns:\n"
+        "      - {name: k, ch_type: UInt8, order: 0}\n"
+        "      - {name: ts, ch_type: DateTime}\n"
+        "      - {name: v, ch_type: UInt64}\n",
         encoding="utf-8",
     )
     (tmp_path / "manifest.yaml").write_text(
         "manifest_version: 1\n"
         "databases:\n  - {key: data, parameter: data_database}\n"
-        "objects:\n  - {id: data.t, kind: table, database: data, "
+        f"objects:\n  - {{id: data.t, kind: {kind}, database: data, "
         "defines: tables/t, additive: true}\n",
         encoding="utf-8",
     )
     manifest = load_manifest(root=tmp_path)
+    return Renderer(manifest).render(manifest.objects[0])
 
+
+@pytest.mark.parametrize("key", ["ttl_day", "order_bye"])
+def test_a_table_block_key_nothing_reads_is_refused_by_name(tmp_path, key):
     with pytest.raises(SchemaError, match=f"'{key}', which nothing reads"):
-        Renderer(manifest).render(manifest.objects[0])
+        _render_one(tmp_path, f"table: {{name: t, {key}: 7}}")
+
+
+def test_every_documented_table_key_is_read(tmp_path):
+    rendered = _render_one(
+        tmp_path,
+        'table: {name: t, engine: "ReplacingMergeTree(v)", partition_by: "toDate(ts)", '
+        'partition_column: ts, partition_granularity: month, order_by: "k, ts", '
+        "index_granularity: 4096, ttl_days: 7, ttl_columns: [ts], projection_order_by: ts, "
+        'indexes: ["INDEX idx_v v TYPE minmax GRANULARITY 1"], reader_grant: true}',
+    )
+
+    create, grant = rendered.statements
+    for clause in (
+        "ENGINE = ReplicatedReplacingMergeTree(v)",
+        "PARTITION BY toDate(ts)",
+        "ORDER BY (k, ts)",
+        "index_granularity = 4096",
+        "INTERVAL 7 DAY",
+        "PROJECTION ts_optimized",
+        "INDEX idx_v v TYPE minmax",
+    ):
+        assert clause in create
+    assert grant.startswith("GRANT SELECT ON dfe.t TO ")
+
+
+@pytest.mark.parametrize(
+    "key", ["index_granularity: 8192", "partition_column: ts", "partition_granularity: day"]
+)
+def test_a_merge_table_takes_no_clause_it_would_drop(tmp_path, key):
+    block = f"table: {{name: t, engine: \"Merge({{db}}, '^x$')\", {key}}}"
+
+    with pytest.raises(SchemaError, match="stores no rows"):
+        _render_one(tmp_path, block)
+
+
+def test_a_materialized_view_key_nothing_reads_is_refused_by_name(tmp_path):
+    block = 'materialized_view: {name: mv, to: t, refesh: "EVERY 5 MINUTE", select: SELECT 1}'
+
+    with pytest.raises(SchemaError, match="'refesh', which nothing reads"):
+        _render_one(tmp_path, block, kind="materialized_view")
 
 
 @pytest.mark.parametrize(

@@ -76,8 +76,11 @@ exclude-newer-package = { grippo = false, scalo = false }
 
 [dependency-groups]
 # scalo has the rule engine the profiles compile under, jsonschema reads their schema.
+# pySigma and its Splunk backend write the CIM names the `cim` field map renames.
 dev = [
     "jsonschema>=4.26.0",
+    "pysigma>=2.4.0,<3",
+    "pysigma-backend-splunk>=3.3.0,<4",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",

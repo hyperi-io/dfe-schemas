@@ -81,6 +81,7 @@ class ManifestObject:
     depends_on: tuple[str, ...] = ()
 
 
+_DATABASE_KEYS = frozenset(declared.name for declared in fields(DatabaseDecl))
 _OBJECT_KEYS = frozenset(declared.name for declared in fields(ManifestObject))
 
 
@@ -113,6 +114,20 @@ class Manifest:
     def by_kind(self, kind: str) -> tuple[ManifestObject, ...]:  # noqa: V105 - public API
         """Every object of one kind, in manifest order."""
         return tuple(obj for obj in self.objects if obj.kind == kind)
+
+
+def _database(raw: Mapping[str, Any]) -> DatabaseDecl:
+    try:
+        reject_unread_keys(raw, _DATABASE_KEYS, what=f"database {raw.get('key')!r}")
+    except SchemaError as exc:
+        raise ManifestError(str(exc)) from exc
+    declared = DatabaseDecl(
+        key=str(raw["key"]), parameter=raw.get("parameter"), name=raw.get("name")
+    )
+    # With neither, the key's objects would land in the data database.
+    if bool(declared.parameter) == bool(declared.name):
+        raise ManifestError(f"database {declared.key!r} takes one of 'parameter' and 'name'")
+    return declared
 
 
 def _object(raw: Mapping[str, Any], index: int) -> ManifestObject:
@@ -196,12 +211,7 @@ def load_manifest(*, root: Path | None = None) -> Manifest:
             f"manifest_version {version!r} is not supported; this package reads {SUPPORTED_VERSION}"
         )
 
-    databases = tuple(
-        DatabaseDecl(
-            key=str(entry["key"]), parameter=entry.get("parameter"), name=entry.get("name")
-        )
-        for entry in data.get("databases") or ()
-    )
+    databases = tuple(_database(raw) for raw in data.get("databases") or ())
     objects = tuple(_object(raw, index) for index, raw in enumerate(data.get("objects") or ()))
     if not objects:
         raise ManifestError("the apply manifest declares no objects")

@@ -364,7 +364,7 @@ Cardinality is how many distinct values the column holds. It is one declaration 
 | `high` | plain | `bloom_filter`, bounded and probabilistic |
 | `unknown` *(default)* | plain | `bloom_filter` |
 
-`unknown` is the honest default. Nobody re-reviews a field that looks decided. A column nobody has counted says so and gets the safe way to be wrong: no dictionary and an index with a cost that doesn't grow with the column.
+`unknown` is the default. A column nobody has counted gets no dictionary and an index with a cost that doesn't grow with the column.
 
 Measure it rather than guess it. An Elasticsearch index template has no cardinality, so dfe-engine's template importer leaves an imported column `unknown`, and so is every column of `meta/elastic/ecs.yaml`. The importer's one exception is a `constant_keyword`, which it reads as `low` because it holds one value.
 
@@ -461,7 +461,7 @@ Each use case renders the index below on the ClickHouse the stack pins. Read the
 
 `range`: Stores min and max per granule.
 
-`word_search`: Text index, row-level filtering.
+`word_search`: Text index (ClickHouse 26.2 and later), row-level filtering.
 
 `substring_search`: Character n-gram text index for substring matching.
 
@@ -751,7 +751,7 @@ A TTL aligns when the name of every column in it appears in the `PARTITION BY` e
 
 Uncapped, a merge over a JSON column with free-form keys writes one stream per dynamic subcolumn and runs ClickHouse out of memory. A Wide part stores each subcolumn in its own files so a merge over Wide JSON parts holds a buffer for every one of them. A loader flush of about 10 MiB sits on the default 10 MiB Wide threshold. A backlog of those merges fails on an 8 GiB replica. Below 256 MiB, parts stay Compact (one file each) and a merge needs much less memory. Above it they go Wide, where single-path reads are faster.
 
-`json_table_settings()` in `deploy_defaults.py` decides whether a table gets the cap. It drops quoted literals first so an `Enum8('JSON' = 1)` label doesn't count. It also adds the platform's JSON settings from `dfe_schemas/sql/platform.sql` (`write_marks_for_substreams_in_compact_parts = 0` on self-hosted alone). Every table renderer (`Renderer` for the manifest tables, the engine's `DDLGenerator` for source tables) emits them on `CREATE`.
+`json_table_settings()` in `deploy_defaults.py` decides whether a table gets the cap. It drops quoted literals first so an `Enum8('JSON' = 1)` label doesn't count. It also adds the platform's JSON settings from `dfe_schemas/sql/platform.sql`. Every table renderer (`Renderer` for the manifest tables, the engine's `DDLGenerator` for source tables) emits them on `CREATE`.
 
 dfe-engine issues `ALTER TABLE ... MODIFY SETTING` on a JSON table that exists without them or with another value. A platform-only setting the platform doesn't take gets `RESET SETTING`. Both run on engine start and on a source redeploy. Any other setting the table has is left alone.
 

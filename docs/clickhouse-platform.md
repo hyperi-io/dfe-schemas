@@ -26,7 +26,7 @@ Self-hosted ClickHouse therefore needs Keeper (embedded `keeper_server` on a sin
 
 A cluster of more than one server needs its SQL users and roles in Keeper as well. DFE creates them once and a `local_directory` storage keeps them on the one server that ran the statement. The `user_directories` block must REPLACE the default. Appending `<replicated>` leaves `local_directory` ahead of it and the first writable storage takes every `CREATE ROLE`. A server with replicated access storage doesn't start when Keeper is unreachable (it exits 231). Bring Keeper up first. A single node may keep local access storage.
 
-dfe-engine rejects a server missing any of these at startup, with a message that says what is missing. There is no plain `MergeTree` fallback, because a second engine form is how one table ended up plain on one replica and replicated on the others. A single node, for reference, with the access storage a cluster needs:
+dfe-engine rejects a server missing any of these at startup, with a message that says what is missing. There is no plain `MergeTree` fallback, because with two engine forms one table can be plain on one replica and replicated on the others. A single node, for reference, with the access storage a cluster needs:
 
 ```xml
 <clickhouse>
@@ -60,7 +60,7 @@ The `<identity>` is `dfe:<password>` from a generated secret, fixed for the life
 
 A deployment's own ClickHouse config sets these:
 
-- `async_insert = 1` and `wait_for_async_insert = 1` on the default profile. This package sets both on the `loader` role's profile and on no other.
+- `async_insert = 1` and `wait_for_async_insert = 1` on the default profile. This package sets both on the `loader` role's profile and on no other. `async_insert` can't be set on a table, and waiting is what shows the client an insert's error. An `INSERT ... SELECT` is always synchronous.
 - `custom_settings_prefixes` to `SQL_` on the server.
 - `select_from_system_db_requires_grant` and `select_from_information_schema_requires_grant` to true on the server, under `access_control_improvements`.
 

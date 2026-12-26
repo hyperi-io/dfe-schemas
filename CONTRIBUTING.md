@@ -86,7 +86,7 @@ The last column says what each mistake costs or which check stops it:
 | Don't | Do | Why |
 |-------|----|-----|
 | Trust `make render` to mean an index string is valid | Run `tests/test_tokenizers.py` | The renderer takes any tokenizer name. The test has a `VALID` list from `system.tokenizers`: refresh it with the ClickHouse version |
-| Edit a published version entry | Add a new entry, as a complete snapshot | An edit changes what a pinned consumer resolves. `tests/test_topics.py` catches one in `topics/kafka.yaml` and review has to catch the rest |
+| Edit a published version entry | Add a new entry, as a complete snapshot | An edit changes what a pinned consumer resolves. `generate_meta_schemas.py` rejects one in a meta schema it generates, `tests/test_topics.py` catches one in `topics/kafka.yaml` and review has to catch the rest |
 | Merge a table and expect a deployment to get it | Release the wheel, raise the floor in dfe-engine, relock, release the engine | The engine image ships the wheel its lock pins and nothing reads this repo directly |
 | Wrap an `ORDER BY` key in `Nullable` | Leave it bare or mark it `not_null` | `_sorting_key` rejects a Nullable key rather than dropping it |
 | Point `PY` at a bare `python` | Leave it at `uv run python` or name an interpreter with dfe-engine installed | A bare `python` is absent on a stock Linux box |

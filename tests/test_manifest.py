@@ -6,12 +6,11 @@
 #  License:      BUSL-1.1
 #  Copyright:    (c) 2026 HYPERI PTY LIMITED
 
-"""The manifest's two failure modes are the ones worth pinning.
+"""The manifest rejects a duplicate id and a dependency declared too late.
 
-A duplicate id means whichever definition applies second silently wins. A
-dependency declared LATER than its dependant is an apply that fails on a fresh
-cluster and succeeds on every re-run afterwards, which is the worst shape a
-bootstrap can have -- it only breaks for the customer standing one up.
+A duplicate id means the definition that applies second wins with no error. A
+dependency declared LATER than its dependant fails on a fresh cluster and
+succeeds on every re-run.
 """
 
 import shutil

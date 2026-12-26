@@ -2,7 +2,7 @@
 
 `tables/` holds tables written directly in ClickHouse types, as opposed to the `meta/` schemas that map the primitives in `registries/types.yaml` onto ClickHouse. Five sets live here: `core/` (the landing, dead-letter and detection tables, with columns the manifest composes from a common-header profile, and the detection checkpoint, with columns from `hunts/detection_checkpoint.yaml`), `otel/` (the telemetry tables the collector writes into and dfe-hyperdx reads), `internal/` (the engine's working state, including the applier's migration ledger and its lock), `usage/` (the usage rollup a deployment is licensed on, and the views that refresh it) and `meta/` (the governance projection, which lands in `dfe_meta` rather than the data database).
 
-They are here for the same reason every other schema is: one definition, in one repo. Owning the OTel tables is what makes them correct on a cluster. The exporter creates its tables over whichever connection it resolved and senses no topology, so the same table ended up plain on one replica and Replicated on the others, and a row written to the plain copy never replicated.
+They are here for the same reason every other schema is: one definition, in one repo. Owning the OTel tables is what makes them correct on a cluster. The exporter creates its tables over whichever connection it resolved and senses no topology, so one table can be plain on one replica and Replicated on the others. A row written to the plain copy never replicates.
 
 ## Usage rollup
 

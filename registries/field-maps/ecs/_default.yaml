@@ -23,3 +23,45 @@ mappings:
   registry.key: registry_key
   registry.value: registry_value
   "@timestamp": _timestamp
+# The steps that rename a Sigma rule's fields to this standard's (docs/registries.md).
+sigma:
+  windows: [ecs_windows]
+  kubernetes: [ecs_kubernetes]
+  zeek: [ecs_zeek_beats]
+  macos:
+    - fields: &endpoint
+        CommandLine: process.command_line
+        CurrentDirectory: process.working_directory
+        Image: process.executable
+        ParentCommandLine: process.parent.command_line
+        ParentImage: process.parent.executable
+        ParentProcessId: process.parent.pid
+        ProcessId: process.pid
+        User: user.name
+        TargetFilename: file.path
+        DestinationHostname: destination.domain
+        DestinationIp: destination.ip
+        DestinationPort: destination.port
+        SourceIp: source.ip
+        SourcePort: source.port
+  linux:
+    - fields: *endpoint
+    - service: auditd
+      fields:
+        type: auditd.log.record_type
+        SYSCALL: auditd.log.syscall
+        exe: process.executable
+        comm: process.name
+        euid: user.effective.id
+        a0: auditd.log.a0
+        a1: auditd.log.a1
+        a2: auditd.log.a2
+        a3: auditd.log.a3
+        a4: auditd.log.a4
+        a5: auditd.log.a5
+        a6: auditd.log.a6
+        a7: auditd.log.a7
+        key: auditd.log.key
+        name: auditd.log.name
+        nametype: auditd.log.nametype
+        unit: auditd.log.unit

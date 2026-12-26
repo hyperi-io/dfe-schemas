@@ -143,7 +143,7 @@ _ONE = "use_cases: {a: {indexes: [{type: minmax, granularity: 1}]}}"
         ),
         pytest.param(
             f"version: 1\n{_TABLE}\nuse_cases: {{a: {{indexes: [{{type: minmax, granularity: 1, tokenizer: x}}]}}}}",
-            "unknown keys",
+            "nothing reads",
             id="unknown_key",
         ),
         pytest.param(
@@ -168,7 +168,7 @@ _ONE = "use_cases: {a: {indexes: [{type: minmax, granularity: 1}]}}"
         ),
         pytest.param(
             f"version: 1\n{_TABLE}\nuse_cases: {{a: {{indexes: [{{type: minmax, granularity: 1, when_nullable: {{type: bloom_filter, granularity: 4, suffix: x}}}}]}}}}",
-            "unknown keys",
+            "nothing reads",
             id="when_nullable_with_a_suffix",
         ),
         pytest.param(

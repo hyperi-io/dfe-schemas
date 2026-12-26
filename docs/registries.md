@@ -12,10 +12,11 @@ The fixed lists dfe-engine validates and renders against live in `registries/`, 
 
 The `sigma` block in the `cim`, `ecs` and `sigma` maps says how a Sigma rule's fields are renamed, so a hunt reads the names the source holds. OCSF has no such block, so a hunt from a Sigma rule on an OCSF source is rejected. The block is keyed by the rule's `product`, with `"*"` for the products not listed. An empty list keeps the rule's names, and a product with no entry is rejected. A rule that names no product takes `"*"`, or is rejected where there is none.
 
-Steps apply in order. A step is one of two things:
+Steps apply in order. A step is one of three things:
 
 - The name of a mapping an installed pySigma package holds, such as `ecs_windows`.
 - A `fields` table, with an optional `category` or `service` that limits it to those rules. A target is a field name, `process.args[1]` for one item of a list (counted from 0), or a list of names. A rule matches when any name in the list does.
+- A `prefixes` table, limited the same way: the start of a name, and what replaces it.
 
 The CIM map takes the dataset off the names `splunk_cim` writes, so `Processes.user` reads `user`. `splunk_cim` rejects a rule type it has no data model for.
 

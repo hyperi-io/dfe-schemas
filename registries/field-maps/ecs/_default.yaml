@@ -27,6 +27,16 @@ mappings:
 sigma:
   # A log_sources step says which events each Sigma log source means, in ECS's names.
   windows:
+    # The transform stores a DWORD as decimal, splits DOMAIN\user and drops the IsIpv6 fields.
+    - refused:
+        Details: [DWORD, QWORD]
+        User: &account ['\', AUTHORI, AUTORI]
+        ParentUser: *account
+        SourceIsIpv6: [""]
+        DestinationIsIpv6: [""]
+    # It writes Signed as trusted, under dll for an image load.
+    - {category: image_load, fields: {Signed: dll.code_signature.trusted}}
+    - fields: {Signed: file.code_signature.trusted}
     - ecs_windows
     - log_sources:
         - {category: process_creation, where: [{winlog.channel: &sysmon Microsoft-Windows-Sysmon/Operational, event.code: 1}, {winlog.channel: Security, event.code: 4688}]}

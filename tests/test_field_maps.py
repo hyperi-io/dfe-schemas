@@ -108,9 +108,11 @@ def _step_faults(step: object) -> list[str]:
         faults = [f"key {key!r}" for key in step.keys() - {"log_sources"}]
         entries = step["log_sources"] or [{}]
         return faults + [fault for entry in entries for fault in _log_source_faults(entry)]
-    if "values" in step:
-        faults = [f"key {key!r}" for key in step.keys() - {"values", "category", "service"}]
-        return faults + _value_faults(step["values"])
+    if "values" in step or "refused" in step:
+        known = {"values", "refused", "category", "service"}
+        faults = [f"key {key!r}" for key in step.keys() - known]
+        faults += _value_faults(step["values"]) if "values" in step else []
+        return faults + (_refused_faults(step["refused"]) if "refused" in step else [])
     faults = [f"key {key!r}" for key in step.keys() - {"fields", "prefixes", "category", "service"}]
     if ("fields" in step) == ("prefixes" in step):
         return [*faults, "takes one of fields and prefixes"]
@@ -138,6 +140,16 @@ def _value_faults(values: object) -> list[str]:
             if not (isinstance(written, str) and isinstance(value, str) and value)
         ]
     return faults
+
+
+def _refused_faults(refused: object) -> list[str]:
+    if not isinstance(refused, Mapping) or not refused:
+        return [f"refused {refused!r}"]
+    return [
+        f"{field}: {texts!r}"
+        for field, texts in refused.items()
+        if not (isinstance(texts, list) and texts and all(isinstance(t, str) for t in texts))
+    ]
 
 
 def _log_source_faults(entry: Mapping) -> list[str]:
@@ -185,6 +197,10 @@ def test_a_sigma_block_names_its_products_and_well_formed_steps(standard: str):
         {"fields": {"a0": "process.args[x]"}},
         {"fields": {"a0": "process.args"}, "servise": "auditd"},
         {"values": {}},
+        {"refused": {}},
+        {"refused": {"Details": []}},
+        {"refused": {"Details": "DWORD"}},
+        {"refused": {"Details": ["DWORD"]}, "fields": {"a": "b"}},
         {"values": {"Initiated": {}}},
         {"values": {"Initiated": "egress"}},
         {"values": {"Initiated": {True: "egress"}}},

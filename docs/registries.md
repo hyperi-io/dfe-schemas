@@ -36,6 +36,8 @@ A `values` table, limited the same way, is for a field whose values the events h
 - values: {Initiated: {"true": egress, "false": ingress}}
 ```
 
+The same step takes `refused`: a field, and the texts its values never hold. A rule looking for one of them is rejected, and an empty text is every value. The `ecs` map refuses a `DWORD` or `QWORD` in `Details`, a domain in `User` or `ParentUser` and both `IsIpv6` fields.
+
 ## Sigma log sources
 
 A product's list in the `sigma` block can also hold a `log_sources` step, which renames nothing. It says which of a source's events each Sigma log source means, and dfe-engine ANDs that test into the compiled rule.

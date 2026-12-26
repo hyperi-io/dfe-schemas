@@ -10,14 +10,12 @@
 
 One list, read by one applier.
 
-Two checks earn the file its keep, and both fail loudly rather than rendering
-something half-right:
+Two things are rejected:
 
-* a DUPLICATE id, because two definitions claiming one name means whichever
-  applies second silently wins
+* a DUPLICATE id, because the definition that applies second wins with no error
 * a dependency on an id that is unknown or declared LATER, because a view over
-  a table that does not exist yet is an apply that fails on a fresh cluster and
-  succeeds on every re-run, which is the worst shape a bootstrap can have
+  a table that does not exist yet fails on a fresh cluster and succeeds on every
+  re-run
 """
 
 from collections.abc import Mapping
@@ -117,8 +115,10 @@ class Manifest:
 
 
 def _database(raw: Mapping[str, Any]) -> DatabaseDecl:
+    if "key" not in raw:
+        raise ManifestError(f"database {raw.get('name')!r} has no key")
     try:
-        reject_unread_keys(raw, _DATABASE_KEYS, what=f"database {raw.get('key')!r}")
+        reject_unread_keys(raw, _DATABASE_KEYS, what=f"database {raw['key']!r}")
     except SchemaError as exc:
         raise ManifestError(str(exc)) from exc
     declared = DatabaseDecl(

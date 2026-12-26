@@ -13,8 +13,6 @@ The vocabulary (``registries/types.yaml``) and the index catalogue
 registry accepts but the catalogue does not answer is a column that silently
 gets no index, and a catalogue entry keyed on a name the registry rejects can
 never fire. Both directions are pinned here.
-
-Every index string below was accepted by a live ClickHouse server.
 """
 
 import pytest

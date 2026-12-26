@@ -169,7 +169,7 @@ columns:
 | `columns` | Yes, per version | Complete column snapshot for this version |
 | `profile_exclude` | No, per version | Header columns to drop when composed onto a profile |
 
-`profile_exclude` trims the header for a table that doesn't need all of it. `hunts/results.yaml` uses it to drop `_raw` and `_tags`: a detection row references its source by `matched_uuid`, so a second copy of the payload text plus an ngram index over it is storage for nothing. Naming a column the profile doesn't have is a no-op, not an error, because a profile can lack it (`minimal` has no `_raw`).
+`profile_exclude` trims the header for a table that doesn't need all of it. `hunts/results.yaml` uses it to drop `_raw` and `_tags`: a detection row references its source by `matched_uuid` so a second copy of the payload text plus an ngram index over it is storage for nothing. Naming a column the profile doesn't have is a no-op, not an error, because a profile can lack it (`minimal` has no `_raw`).
 
 ## Column definition reference
 
@@ -214,7 +214,7 @@ Each field's type and default:
 
 `cardinality`: How many distinct values the column holds: `low`, `high` or `unknown` (see [Cardinality](#cardinality)).
 
-`attribute`: Storage attributes: `nullable`, `not_null`, `materialized`, `alias`, and the retired `lowcardinality`. Takes a single string or a list.
+`attribute`: Storage attributes: `nullable`, `not_null`, `materialized`, `alias` and the retired `lowcardinality`. Takes a single string or a list.
 
 `use_case`: The question the column is asked, which picks its index: `dimension`, `exact_match`, `range`, `word_search`, `substring_search`, `key_search`, `similarity_search(<dims>)`.
 
@@ -228,19 +228,21 @@ Each field's type and default:
 
 `ch_override`: Exact ClickHouse type string, in place of the primitive mapping.
 
-`codec`: CODEC arguments, emitted verbatim in place of the primitive's codec. The one way to give a `ch_override` column one. An `alias` column stores nothing, so one with a `codec` fails to render.
+`codec`: CODEC arguments, emitted verbatim in place of the primitive's codec. The one way to give a `ch_override` column one. An `alias` column stores nothing so one with a `codec` fails to render.
 
 `_field_type`: Column classification (`base` = shipped by DFE). Maps to the engine model's `field_type`.
 
-`max_dynamic_paths`: JSON-column dynamic-path budget. Rendered as `JSON(max_dynamic_paths=N)` on a bare `JSON` column, and ignored on any other type.
+`max_dynamic_paths`: JSON-column dynamic-path budget. Rendered as `JSON(max_dynamic_paths=N)` on a bare `JSON` column and ignored on any other type.
 
 `synthetic`: Synthetic data hints (see [Synthetic data hints](#synthetic-data-hints)). The schema loader and DDL generation ignore it.
 
-A column definition in a dfe-schemas file takes these keys and no others: the loader rejects any other, `index` included, and `use_case` picks the index. An entry in a derived schema's `select` can set `index` to another use case (`exact_match`, `range`) or to `none`. An `index` on a source's column in dfe-engine is a different thing: the index TYPE and GRANULARITY as ClickHouse takes them, and it wins over `use_case`.
+A column written with `type` takes these keys and no others. The loader rejects any other, `index` included: `use_case` picks the index. A `ch_type` column under `tables/` takes the keys on the [Table definitions](tables.md#column-keys) page.
+
+`index` has two other homes. An entry in a derived schema's `select` can set it to any use case, such as `exact_match` or `word_search`. `none` drops the index. On a source's column in dfe-engine it is the index TYPE and GRANULARITY as ClickHouse takes them. There it wins over `use_case`.
 
 ### Synthetic data hints
 
-dfe-engine's synthetic data generator reads an optional `synthetic:` mapping on a column when it produces data from this schema: a continuous inbound stream for demos, and repeatable data for testing. The schema loader ignores the key, so hints never affect validation or DDL. Hints apply in priority order (`static`, `values`, `templates`, `provider`, `minimum` and `maximum`, then `format`) and a column without hints falls back to the engine's heuristics on its name and type.
+dfe-engine's synthetic data generator reads an optional `synthetic:` mapping on a column when it produces data from this schema: a continuous inbound stream for demos and repeatable data for testing. The schema loader ignores the key so hints never affect validation or DDL. Hints apply in priority order (`static`, `values`, `templates`, `provider`, `minimum` and `maximum`, then `format`) and a column without hints falls back to the engine's heuristics on its name and type.
 
 | Hint | Type | Description |
 | --- | --- | --- |
@@ -362,11 +364,11 @@ Cardinality is how many distinct values the column holds. It is one declaration 
 | `high` | plain | `bloom_filter`, bounded and probabilistic |
 | `unknown` *(default)* | plain | `bloom_filter` |
 
-`unknown` is the honest default. Nobody re-reviews a field that looks decided, so a column nobody has counted says so and gets the safe way to be wrong: no dictionary, and an index with a cost that doesn't grow with the column.
+`unknown` is the default. A column nobody has counted gets no dictionary and an index with a cost that doesn't grow with the column.
 
 Measure it rather than guess it. An Elasticsearch index template has no cardinality, so dfe-engine's template importer leaves an imported column `unknown`, and so is every column of `meta/elastic/ecs.yaml`. The importer's one exception is a `constant_keyword`, which it reads as `low` because it holds one value.
 
-A default ClickHouse creates `LowCardinality` over `String`, `FixedString` and `UUID` alone, and rejects the rest with code 455. So `cardinality: low` belongs on a `string`, `text` or `uuid` column.
+A default ClickHouse creates `LowCardinality` over `String`, `FixedString` and `UUID` alone and rejects the rest with code 455. So `cardinality: low` belongs on a `string`, `text` or `uuid` column.
 
 `attribute: [lowcardinality]` is the retired spelling and still reads as `cardinality: low`. Declaring the two against each other is rejected.
 
@@ -384,7 +386,7 @@ Attributes change how the type is stored, given as a list in YAML.
 
 The list is `attributes.<name>.valid_primitives` in `registries/types.yaml`, which dfe-engine validates a column against.
 
-The `default` field renders a different clause with each attribute, and a `materialized` or `alias` column without one fails to render:
+The `default` field renders a different clause with each attribute. A `materialized` or `alias` column without one fails to render:
 
 | Attributes | DDL clause |
 | --- | --- |
@@ -445,7 +447,7 @@ Each use case renders the index below on the ClickHouse the stack pins. Read the
 
 | Use case | Index type | Granularity |
 | --- | --- | ---: |
-| `dimension` | `set(0)`, or `bloom_filter` on a Nullable column | 4 |
+| `dimension` | `set(0)`, `bloom_filter` on a Nullable column | 4 |
 | `exact_match` | `set(0)` or `bloom_filter` | 4 |
 | `range` | `minmax` | 4 |
 | `word_search` | `text(tokenizer=splitByNonAlpha)` | 1 |
@@ -453,9 +455,9 @@ Each use case renders the index below on the ClickHouse the stack pins. Read the
 | `key_search` | two `text(tokenizer=array)` indexes | 1 |
 | `similarity_search(<dims>)` | `vector_similarity('hnsw', 'cosineDistance', <dims>)` | 100000000 |
 
-`dimension`: `set(0)` holds the exact distinct values per granule, but prunes nothing on a Nullable column.
+`dimension`: `set(0)` holds the exact distinct values per granule but prunes nothing on a Nullable column.
 
-`exact_match`: `set(0)` on `cardinality: low` when not Nullable, else `bloom_filter`. The bloom filter is probabilistic: false positives, no false negatives. It takes `IPv6`, and on an `Array` column it answers `has()`, `hasAny()` and `hasAll()`.
+`exact_match`: `set(0)` on `cardinality: low` when not Nullable, else `bloom_filter`. The bloom filter is probabilistic: false positives, no false negatives. It takes `IPv6`. On an `Array` column it answers `has()`, `hasAny()` and `hasAll()`.
 
 `range`: Stores min and max per granule.
 
@@ -463,7 +465,7 @@ Each use case renders the index below on the ClickHouse the stack pins. Read the
 
 `substring_search`: Character n-gram text index for substring matching.
 
-`key_search`: One index over `mapKeys(col)` and one over `mapValues(col)`. A text index rejects a `Map` column itself, so the keys and the values are indexed apart.
+`key_search`: One index over `mapKeys(col)` and one over `mapValues(col)`. A text index rejects a `Map` column itself so the keys and the values are indexed apart.
 
 `similarity_search(<dims>)`: One index per part: at granularity 1 each granule gets a separate graph and the top-k comes back wrong. `hnsw` is the one method ClickHouse implements.
 
@@ -476,7 +478,7 @@ The catalogue holds one answer per use case. `tokenbf_v1` and `ngrambf_v1` are n
 | A value inside an array column | `exact_match` on its element, `ch_override: Array(...)` | `has(col, 'x')`, `hasAny`, `hasAll` |
 | A numeric id or event code with many values | `exact_match` on an `integer` | `col = 4624` |
 | A handful of values, filtered and grouped | `dimension`, with `cardinality: low` | `col = 'error'`, `GROUP BY col` |
-| A time window, a numeric range, an address range | `range` | `col > 100`, or a `BETWEEN` |
+| A time window, a numeric range, an address range | `range` | `col > 100` or a `BETWEEN` |
 | A whole word in free text | `word_search` | `hasToken(col, 'refused')`, `hasAnyTokens`, `hasAllTokens` |
 | A fragment of at least 3 characters | `substring_search` | `col LIKE '%efuse%'` |
 | A key or value in a map | `key_search` | `mapContainsKey(col, 'k')`, `has(mapValues(col), 'v')` |
@@ -490,7 +492,7 @@ An address range is a `BETWEEN` on the two ends, such as `ip BETWEEN toIPv6('10.
 
 ## DFE expressions
 
-The `expr` field holds directives, emitted as ClickHouse column comments. The Rust loader reads them back from `system.columns` at runtime and parses the six names in `DIRECTIVE_NAMES` (dfe-loader `src/column_meta/mod.rs`): `@skip`, `@default`, `@source`, `@renamed`, `@computed` and `@coerce`. `@generated` and `@captured` are not among them, so the loader fills nothing from either.
+The `expr` field holds directives, emitted as ClickHouse column comments. The Rust loader reads them back from `system.columns` at runtime and parses the six names in `DIRECTIVE_NAMES` (dfe-loader `src/column_meta/mod.rs`): `@skip`, `@default`, `@source`, `@renamed`, `@computed` and `@coerce`. `@generated` and `@captured` are not among them so the loader fills nothing from either.
 
 | Directive | Purpose | Example | Loader-parsed |
 | --- | --- | --- | --- |
@@ -504,7 +506,7 @@ The `expr` field holds directives, emitted as ClickHouse column comments. The Ru
 | `@generated: expr` | Descriptive: ClickHouse generates via DEFAULT | `@generated: now64(3)` | No |
 | `@captured: payload` | Descriptive: a capture column, in older header versions | `@captured: raw_payload` | No |
 
-`@generated` describes a DEFAULT, MATERIALIZED or ALIAS clause the column's `default:` and `attribute:` fields declare. The loader omits the field because it reads that clause's kind from `system.columns` (`default_kind`), not because it parsed the `@generated:` text. dfe-loader's `docs/clickhouse/ddl-directives.md` has the full mechanism: <https://github.com/hyperi-io/dfe-loader/blob/main/docs/clickhouse/ddl-directives.md>.
+`@generated` describes a DEFAULT, MATERIALIZED or ALIAS clause the column's `default:` and `attribute:` fields declare. The loader omits the field because it reads that clause's kind from `system.columns` (`default_kind`), not because it parsed the `@generated:` text. The full mechanism is in dfe-loader's DDL directives page: <https://github.com/hyperi-io/dfe-loader/blob/main/docs/clickhouse/ddl-directives.md>.
 
 In the current header profiles `_raw` and `_json` have no directive: what they hold depends on the loader's capture mode. A `@source` on `_json` makes the loader read that field instead, as the dead-letter table's does.
 
@@ -522,7 +524,7 @@ A source table starts with a header of underscore-prefixed system fields from a 
 | `minimal` | 5 | Metrics, flow records: high-volume structured data |
 | `passthrough` | 4 | Transparent bridge with no timestamp injection |
 
-`timeseries`, the default, has these columns. `_org_id` and `_source` are `cardinality: low`, and the loader's capture mode fills `_raw` and `_json`.
+`timeseries`, the default, has these columns. `_org_id` and `_source` are `cardinality: low` and the loader's capture mode fills `_raw` and `_json`.
 
 | Column | Type | Use case | ORDER BY | Expr |
 | --- | --- | --- | --- | --- |
@@ -650,7 +652,7 @@ Profile: Always first. A source column can't override a profile column.
 
 Meta schema: The source's base columns.
 
-Derived schema: Narrows the source columns to its `select` list, in that order. A selected column may override `index` and nothing else, and a name the base lacks is an error. `index: none` keeps the column without an index. A promoted base column the list doesn't name stays, after the selected ones.
+Derived schema: Narrows the source columns to its `select` list in that order. A selected column may override `index` and nothing else, where `none` keeps the column without an index. A name the base lacks is an error. A base column dfe-engine promoted out of `_json` (`_field_type: promoted`) stays, after the selected ones, though the list doesn't name it.
 
 A derived schema version also takes `capture_json` and `capture_raw`, both `true` when left out. `false` tells dfe-loader to leave `_json` or `_raw` empty.
 
@@ -676,7 +678,7 @@ Schema file paths resolve relative to `schemas_base_dir`, the schemas directory.
 
 ## DDL generation
 
-`dfe_schemas.render.TableDDL.load().create_table(spec)` renders a table that isn't a manifest object, such as a source table, from a `TableSpec`. The manifest renderer runs the same `TableDDL` code, so the two can't drift.
+`dfe_schemas.render.TableDDL.load().create_table(spec)` renders a table that isn't a manifest object, such as a source table, from a `TableSpec`. The manifest renderer runs the same `TableDDL` code so the two can't drift.
 
 The engine generates the complete DDL from the composed columns. This is the `CREATE TABLE` for the `timeseries` profile plus the three source columns from the example above, with `ttl_days: 90`, rendered for self-hosted ClickHouse:
 
@@ -735,64 +737,64 @@ Clauses follow ClickHouse's order: `ENGINE`, `PARTITION BY`, `PRIMARY KEY` and `
 
 ### Table SETTINGS
 
-The settings a rendered CREATE TABLE names, and the tables that get each:
+A `Merge` table stores no rows and gets no settings. Every other table gets the ones its columns and TTL call for:
 
 | Setting | On which table | Value |
 | --- | --- | --- |
-| `index_granularity` | Every one | `DDLConfig.index_granularity` |
+| `index_granularity` | Every one that stores rows | Its own, else the `table` block of `registries/ddl.yaml` |
 | `ttl_only_drop_parts` | One with a TTL | `1` when its TTL aligns with the partition key, else `0` |
-| `merge_max_dynamic_subcolumns_in_wide_part` | One with a `JSON` column, or a type wrapping it | `JSON_TABLE_SETTINGS` in `dfe_schemas/deploy_defaults.py` |
+| `merge_max_dynamic_subcolumns_in_wide_part` | One with a `JSON` column or a type wrapping it | `JSON_TABLE_SETTINGS` in `dfe_schemas/deploy_defaults.py` |
 | `min_bytes_for_wide_part` | The same | `268435456` (256 MiB), from `JSON_TABLE_SETTINGS` |
+| `write_marks_for_substreams_in_compact_parts` | The same, on self-hosted alone | `0`, from `dfe_schemas/sql/platform.sql` |
 
-A TTL aligns when every column in it appears in the `PARTITION BY` expression. At `1` ClickHouse drops a part once every row in it has expired, and at `0` it deletes the expired rows. `DDLConfig.ttl_only_drop_parts` set to false leaves the setting out.
+A TTL aligns when the name of every column in it appears in the `PARTITION BY` expression. The renderer looks for the name as text so `ts` also matches `toDate(other_ts)`: check that the expression does partition by the TTL column. At `1` ClickHouse drops a part once every row in it has expired. At `0` it deletes the expired rows. `DDLConfig.ttl_only_drop_parts` set to false leaves the setting out.
 
-Uncapped, a merge over a JSON column with free-form keys writes one stream per dynamic subcolumn and runs ClickHouse out of memory. A Wide part stores each subcolumn in its own files, so a merge over Wide JSON parts holds a buffer for every one of them. A loader flush of about 10 MiB sits on the default 10 MiB Wide threshold, and a backlog of those merges fails on an 8 GiB replica. Below 256 MiB, parts stay Compact: one file, and a merge needs much less memory. Above it they go Wide, where single-path reads are faster.
+Uncapped, a merge over a JSON column with free-form keys writes one stream per dynamic subcolumn and runs ClickHouse out of memory. A Wide part stores each subcolumn in its own files so a merge over Wide JSON parts holds a buffer for every one of them. A loader flush of about 10 MiB sits on the default 10 MiB Wide threshold. A backlog of those merges fails on an 8 GiB replica. Below 256 MiB, parts stay Compact (one file each) and a merge needs much less memory. Above it they go Wide, where single-path reads are faster.
 
-`json_table_settings()` in `deploy_defaults.py` decides whether a table gets the cap, after dropping quoted literals so an `Enum8('JSON' = 1)` label doesn't count, and adds the platform's JSON settings from `dfe_schemas/sql/platform.sql` (`write_marks_for_substreams_in_compact_parts = 0` on self-hosted alone). Every table renderer (`Renderer` for the manifest tables, the engine's `DDLGenerator` for source tables) emits them on `CREATE`.
+`json_table_settings()` in `deploy_defaults.py` decides whether a table gets the cap. It drops quoted literals first so an `Enum8('JSON' = 1)` label doesn't count. It also adds the platform's JSON settings from `dfe_schemas/sql/platform.sql`. Every table renderer (`Renderer` for the manifest tables, the engine's `DDLGenerator` for source tables) emits them on `CREATE`.
 
-dfe-engine issues `ALTER TABLE ... MODIFY SETTING` on a JSON table that exists without them or with another value, and `RESET SETTING` for a platform-only setting the platform doesn't take, on engine start and on a source redeploy. Any other setting the table has is left alone.
+dfe-engine issues `ALTER TABLE ... MODIFY SETTING` on a JSON table that exists without them or with another value. A platform-only setting the platform doesn't take gets `RESET SETTING`. Both run on engine start and on a source redeploy. Any other setting the table has is left alone.
 
 ### DDL configuration (`DDLConfig`)
 
 `DDLConfig` is dfe-engine's per-source table configuration:
 
-`db`, default `"{db}"`: Database placeholder, replaced at deploy time.
+<details>
+<summary>The fields of DDLConfig</summary>
 
-`engine`, default `"MergeTree"`: Engine variant, with its arguments if it takes any (`ReplacingMergeTree(ver)`). The renderer adds the `Replicated` prefix, never this field.
+| Field | Default | Sets |
+| --- | --- | --- |
+| `db` | `"{db}"` | Database placeholder, filled at deploy |
+| `engine` | `"MergeTree"` | Engine variant and its arguments |
+| `ttl_days` | `None` | Retention in days |
+| `ttl_columns` | The partition column | Columns the TTL reads |
+| `partition_column` | From `registries/ddl.yaml` | Column `PARTITION BY` wraps |
+| `partition_granularity` | From `registries/ddl.yaml` | `day` or `month` |
+| `partition_by` | `None` | Raw `PARTITION BY` |
+| `order_by` | `None` | Raw `ORDER BY` |
+| `primary_key` | `None` | Raw `PRIMARY KEY`, with `order_by` alone |
+| `extra_indexes` | `[]` | Raw `INDEX` lines, after the columns' |
+| `index_granularity` | From `registries/ddl.yaml` | ClickHouse granule size |
+| `ttl_only_drop_parts` | `True` | Whether that setting is written |
+| `sample_by` | `None` | `SAMPLE BY` expression |
+| `projection_order_by` | `None` | Column a projection sorts by |
+| `schema_version` | `None` | `@<table>_version` in the comment |
+| `profile_name` | `None` | `@profile` in the comment |
+| `profile_version` | `None` | `@profile_version` in the comment |
+| `description` | `None` | A line in the header comment |
 
-`ttl_days`, default `None`: Data retention in days. `None` is undeclared and adds no TTL. `0` declares none.
+</details>
 
-`ttl_columns`, default `partition_column` from the `table` block of `registries/ddl.yaml`, as a one-item list: Columns used in TTL expressions. The partition column alone, so `ttl_only_drop_parts` can drop whole parts. `ttl_days` over an empty list, or over a column the table lacks, is rejected.
+- `engine`: The renderer adds the `Replicated` prefix, never this field.
+- `ttl_days`: `None` is undeclared and `0` declares none. Neither renders a TTL.
+- `ttl_columns`: Over the partition column alone, `ttl_only_drop_parts` can drop whole parts. `ttl_days` over an empty list or a column the table lacks is rejected.
+- `partition_column`: A table without the column gets no `PARTITION BY`.
+- `partition_granularity`: `day` gives `toYYYYMMDD(column)` and `month` gives `toYYYYMM(column)`.
+- `partition_by`: Wins over `partition_column` and `partition_granularity`.
+- `order_by`: Wins over the columns' `order` positions. It sets no `PRIMARY KEY` unless `primary_key` is set as well.
+- `projection_order_by`: Renders a `SELECT * ORDER BY` projection called `<column>_optimized`. On a JSON-heavy table the projection copies every column and doubles the substream metadata ClickHouse holds in memory.
 
-`partition_column`, default from the `table` block of `registries/ddl.yaml`: Column `PARTITION BY` is built from. No `PARTITION BY` when the table lacks it.
-
-`partition_granularity`, default from the `table` block of `registries/ddl.yaml`: `day` gives `toYYYYMMDD(column)`, `month` gives `toYYYYMM(column)`.
-
-`partition_by`, default `None`: A raw `PARTITION BY` expression, emitted verbatim. Wins over `partition_column` and `partition_granularity`.
-
-`order_by`, default `None`: A raw `ORDER BY` expression. Wins over the columns' `order` positions, and sets no `PRIMARY KEY` unless `primary_key` is set as well.
-
-`primary_key`, default `None`: A raw `PRIMARY KEY` expression, used with `order_by`.
-
-`extra_indexes`, default `[]`: Raw `INDEX` definitions appended to the column list.
-
-`index_granularity`, default from the `table` block of `registries/ddl.yaml`: ClickHouse granule size.
-
-`ttl_only_drop_parts`, default `True`: Emit the `ttl_only_drop_parts` setting on a table with a TTL. See Table SETTINGS.
-
-`sample_by`, default `None`: Optional `SAMPLE BY` expression.
-
-`projection_order_by`, default `None`: Column for a `SELECT * ORDER BY` projection called `<column>_optimized`. Off unless set: on a JSON-heavy table the projection copies every column and doubles the substream metadata ClickHouse holds in memory.
-
-`schema_version`, default `None`: Written to the table comment as `@<table>_version`.
-
-`profile_name`, default `None`: Profile name for the table comment and header.
-
-`profile_version`, default `None`: Profile version for the table comment.
-
-`description`, default `None`: A line in the header comment.
-
-The manifest tables under `tables/` are rendered by `dfe_schemas/render.py`, and its `table:` block defaults differ: `ttl_columns` is empty and `projection_order_by` is unset, so a table declares its TTL columns or keeps every row. Its `ttl_days` falls back to the deployment default when `ttl_columns` is set. Its `partition_column`, `partition_granularity` and `index_granularity` defaults, and the granularity -> function map behind `PARTITION BY`, come from the `table` block of `registries/ddl.yaml`. The block is on the [Table definitions](tables.md) page.
+The manifest tables under `tables/` are rendered by `dfe_schemas/render.py`, where the `table:` block's defaults differ. `ttl_columns` is empty and `projection_order_by` is unset, which means a table declares its TTL columns or keeps every row. Its `ttl_days` falls back to the deployment default when `ttl_columns` is set. The defaults for `partition_column`, `partition_granularity` and `index_granularity` and the function each granularity maps to come from the `table` block of `registries/ddl.yaml`. The block is on the [Table definitions](tables.md) page.
 
 ### Table comment metadata
 

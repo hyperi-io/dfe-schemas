@@ -412,7 +412,6 @@ _TABLE_KEYS = frozenset(
 )
 
 
-# The keys a materialised view's entry takes.
 _VIEW_KEYS = frozenset({"name", "refresh", "select", "to"})
 
 

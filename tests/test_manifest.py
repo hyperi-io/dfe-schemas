@@ -6,12 +6,11 @@
 #  License:      BUSL-1.1
 #  Copyright:    (c) 2026 HYPERI PTY LIMITED
 
-"""The manifest's two failure modes are the ones worth pinning.
+"""The manifest rejects a duplicate id and a dependency declared too late.
 
-A duplicate id means whichever definition applies second silently wins. A
-dependency declared LATER than its dependant is an apply that fails on a fresh
-cluster and succeeds on every re-run afterwards, which is the worst shape a
-bootstrap can have -- it only breaks for the customer standing one up.
+A duplicate id means the definition that applies second wins with no error. A
+dependency declared LATER than its dependant fails on a fresh cluster and
+succeeds on every re-run.
 """
 
 import shutil
@@ -135,6 +134,12 @@ def test_only_the_query_log_archive_is_optional(manifest):
 def test_a_database_that_would_land_in_the_wrong_place_is_refused(tmp_path, declared, match):
     body = _MINIMAL.replace("objects:", f"  - key: meta\n{declared}\nobjects:")
     with pytest.raises(ManifestError, match=match):
+        load_manifest(root=_write(tmp_path, body))
+
+
+def test_a_database_with_no_key_is_refused(tmp_path):
+    body = _MINIMAL.replace("objects:", "  - name: dfe_meta\nobjects:")
+    with pytest.raises(ManifestError, match="'dfe_meta' has no key"):
         load_manifest(root=_write(tmp_path, body))
 
 

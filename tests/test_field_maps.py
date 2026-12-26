@@ -20,7 +20,16 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+from sigma.pipelines.common import windows_logsource_mapping
 from sigma.pipelines.splunk import splunk_cim_data_model
+from sigma.pipelines.sysmon.sysmon import (
+    sysmon_generic_logsource_additional_conditions,
+    sysmon_generic_logsource_eventid_mapping,
+)
+from sigma.pipelines.windows.windows import (
+    generic_logsource_to_windows_audit_event_mapping,
+    windows_generic_category_channel_mapping,
+)
 from sigma.processing.transformations import FieldMappingTransformation
 
 import dfe_schemas
@@ -86,7 +95,7 @@ _PRODUCTS = {
     "cim": {"windows", "*"},
     "ecs": {"windows", "linux", "macos", "kubernetes", "zeek"},
     "ocsf": set(),
-    "sigma": {"*"},
+    "sigma": {"*", "windows", "linux"},
 }
 
 
@@ -95,12 +104,35 @@ def _step_faults(step: object) -> list[str]:
         return [] if re.fullmatch(r"[a-z][a-z0-9_]*", step) else [f"mapping name {step!r}"]
     if not isinstance(step, Mapping):
         return [f"step {step!r}"]
+    if "log_sources" in step:
+        faults = [f"key {key!r}" for key in step.keys() - {"log_sources"}]
+        entries = step["log_sources"] or [{}]
+        return faults + [fault for entry in entries for fault in _log_source_faults(entry)]
     faults = [f"key {key!r}" for key in step.keys() - {"fields", "prefixes", "category", "service"}]
     if "prefixes" in step and "fields" not in step:
         return faults if step["prefixes"] else [*faults, "no prefixes"]
     for field, targets in (step.get("fields") or {"no fields": ""}).items():
         names = targets if isinstance(targets, list) else [targets]
         faults += [f"{field}: {name!r}" for name in names or [""] if not _TARGET.fullmatch(name)]
+    return faults
+
+
+def _log_source_faults(entry: Mapping) -> list[str]:
+    faults = [f"key {key!r}" for key in entry.keys() - {"category", "service", "where"}]
+    if not (entry.get("category") or entry.get("service")):
+        faults.append(f"neither category nor service: {entry!r}")
+    where = entry.get("where")
+    if not isinstance(where, list):
+        return [*faults, f"where {where!r}"]
+    for tests in where:
+        if not isinstance(tests, Mapping) or not tests:
+            faults.append(f"alternative {tests!r}")
+            continue
+        for field, value in tests.items():
+            values = value if isinstance(value, list) else [value]
+            if not _TARGET.fullmatch(field) or not values:
+                faults.append(f"{field}: {value!r}")
+            faults += [f"{field}: {v!r}" for v in values if not isinstance(v, str | int)]
     return faults
 
 
@@ -127,6 +159,13 @@ def test_a_sigma_block_names_its_products_and_well_formed_steps(standard: str):
         {"fields": {"a0": []}},
         {"fields": {"a0": "process.args[x]"}},
         {"fields": {"a0": "process.args"}, "servise": "auditd"},
+        {"log_sources": []},
+        {"log_sources": [{"where": []}]},
+        {"log_sources": [{"category": "x"}]},
+        {"log_sources": [{"category": "x", "where": [{}]}]},
+        {"log_sources": [{"category": "x", "where": [{"event.code": []}]}]},
+        {"log_sources": [{"category": "x", "where": [{"event.code": {"a": 1}}]}]},
+        {"log_sources": [{"category": "x", "wher": []}]},
     ],
 )
 def test_a_malformed_sigma_step_is_reported(step: object):
@@ -192,3 +231,73 @@ def test_a_cim_rule_reads_the_name_splunk_cim_puts_the_dataset_before(product):
 
     assert pipeline == "splunk_cim"
     assert strip == {"prefixes": dict.fromkeys(datasets, "")}
+
+
+# The event code and channel fields of each standard that binds Windows log sources.
+_WINDOWS_FIELDS = {"ecs": ("winlog.channel", "event.code"), "sigma": ("Channel", "EventID")}
+
+
+def _log_sources(standard: str, product: str) -> dict[tuple[str | None, str | None], list]:
+    steps = read_yaml(FIELD_MAPS / standard / "_default.yaml")["sigma"][product]
+    [entries] = [step["log_sources"] for step in steps if "log_sources" in step]
+    keyed = {(e.get("category"), e.get("service")): e["where"] for e in entries}
+    assert len(keyed) == len(entries), "a log source is listed twice"
+    return keyed
+
+
+def _listed(value: object) -> set:
+    return set(value) if isinstance(value, list) else {value}
+
+
+@pytest.mark.parametrize("standard", sorted(_WINDOWS_FIELDS))
+def test_a_windows_service_reads_the_channels_pysigma_gives_it(standard: str):
+    channel, _ = _WINDOWS_FIELDS[standard]
+    entries = _log_sources(standard, "windows")
+    wrong = {}
+    for service, channels in windows_logsource_mapping.items():
+        where = entries.get((None, service), [])
+        read = [_listed(tests[channel]) for tests in where]
+        if read != [_listed(channels)]:
+            wrong[service] = read
+    assert not wrong
+
+
+@pytest.mark.parametrize("standard", sorted(_WINDOWS_FIELDS))
+def test_a_category_reads_the_sysmon_event_pysigma_gives_it(standard: str):
+    channel, code = _WINDOWS_FIELDS[standard]
+    entries = _log_sources(standard, "windows")
+    sysmon = windows_logsource_mapping["sysmon"]
+    wrong = {}
+    for category, event in sysmon_generic_logsource_eventid_mapping.items():
+        found = [t for t in entries.get((category, None), []) if t[channel] == sysmon]
+        added = sysmon_generic_logsource_additional_conditions.get(category, {})
+        tested = {
+            field.removeprefix("winlog.event_data."): value
+            for t in found
+            for field, value in t.items()
+            if field not in (channel, code)
+        }
+        if len(found) != 1 or _listed(found[0][code]) != _listed(event) or tested != added:
+            wrong[category] = found
+    assert not wrong
+
+
+@pytest.mark.parametrize("standard", sorted(_WINDOWS_FIELDS))
+def test_a_powershell_or_audit_category_reads_the_event_pysigma_gives_it(standard: str):
+    channel, code = _WINDOWS_FIELDS[standard]
+    entries = _log_sources(standard, "windows")
+    for category, event in windows_generic_category_channel_mapping.items():
+        [tests] = entries[(category, None)]
+        channels = _listed(windows_logsource_mapping[str(event["service"])])
+        assert (_listed(tests[channel]), tests[code]) == (channels, event["EventID"]), category
+    for category in ("process_creation", "process_termination"):
+        event = generic_logsource_to_windows_audit_event_mapping[category]["EventID"]
+        assert {channel: "Security", code: event} in entries[(category, None)], category
+
+
+def test_a_process_rule_reads_sysmon_1_and_security_4688_alone():
+    sysmon = "Microsoft-Windows-Sysmon/Operational"
+    assert _log_sources("ecs", "windows")[("process_creation", None)] == [
+        {"winlog.channel": sysmon, "event.code": 1},
+        {"winlog.channel": "Security", "event.code": 4688},
+    ]

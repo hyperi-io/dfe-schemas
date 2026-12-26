@@ -25,9 +25,120 @@ mappings:
   "@timestamp": _timestamp
 # The steps that rename a Sigma rule's fields to this standard's (docs/registries.md).
 sigma:
-  windows: [ecs_windows]
-  kubernetes: [ecs_kubernetes]
-  zeek: [ecs_zeek_beats]
+  # A log_sources step says which events each Sigma log source means, in ECS's names.
+  windows:
+    - ecs_windows
+    - log_sources:
+        - {category: process_creation, where: [{winlog.channel: &sysmon Microsoft-Windows-Sysmon/Operational, event.code: 1}, {winlog.channel: Security, event.code: 4688}]}
+        - {category: registry_set, where: [{winlog.channel: *sysmon, event.code: 13}]}
+        - {category: file_event, where: [{winlog.channel: *sysmon, event.code: 11}]}
+        - {category: ps_script, where: [{winlog.channel: &powershell [Microsoft-Windows-PowerShell/Operational, PowerShellCore/Operational], event.code: 4104}]}
+        - {service: security, where: [{winlog.channel: Security}]}
+        - {category: image_load, where: [{winlog.channel: *sysmon, event.code: 7}]}
+        - {service: system, where: [{winlog.channel: System}]}
+        - {category: network_connection, where: [{winlog.channel: *sysmon, event.code: 3}]}
+        - {category: registry_event, where: [{winlog.channel: *sysmon, event.code: [12, 13, 14]}]}
+        - {category: ps_module, where: [{winlog.channel: *powershell, event.code: 4103}]}
+        - {service: application, where: [{winlog.channel: Application}]}
+        - {category: process_access, where: [{winlog.channel: *sysmon, event.code: 10}]}
+        - {category: dns_query, where: [{winlog.channel: *sysmon, event.code: 22}]}
+        - {category: pipe_created, where: [{winlog.channel: *sysmon, event.code: [17, 18]}]}
+        - {service: windefend, where: [{winlog.channel: Microsoft-Windows-Windows Defender/Operational}]}
+        - {category: create_remote_thread, where: [{winlog.channel: *sysmon, event.code: 8}]}
+        - {category: file_delete, where: [{winlog.channel: *sysmon, event.code: 23}]}
+        - {category: driver_load, where: [{winlog.channel: *sysmon, event.code: 6}]}
+        - {category: registry_delete, where: [{winlog.channel: *sysmon, event.code: 12, winlog.event_data.EventType: [DeleteKey, DeleteValue]}]}
+        - {category: registry_add, where: [{winlog.channel: *sysmon, event.code: 12, winlog.event_data.EventType: CreateKey}]}
+        - {category: registry_rename, where: [{winlog.channel: *sysmon, event.code: 14}]}
+        - {category: create_stream_hash, where: [{winlog.channel: *sysmon, event.code: 15}]}
+        - {category: ps_classic_start, where: [{winlog.channel: Windows PowerShell, event.code: 400}]}
+        - {category: ps_classic_provider_start, where: [{winlog.channel: Windows PowerShell, event.code: 600}]}
+        - {category: ps_classic_script, where: [{winlog.channel: Windows PowerShell, event.code: 800}]}
+        - {category: wmi_event, where: [{winlog.channel: *sysmon, event.code: [19, 20, 21]}]}
+        - {category: file_change, where: [{winlog.channel: *sysmon, event.code: 2}]}
+        - {category: process_termination, where: [{winlog.channel: *sysmon, event.code: 5}, {winlog.channel: Security, event.code: 4689}]}
+        - {category: raw_access_thread, where: [{winlog.channel: *sysmon, event.code: 9}]}
+        - {category: process_tampering, where: [{winlog.channel: *sysmon, event.code: 25}]}
+        - {category: clipboard_capture, where: [{winlog.channel: *sysmon, event.code: 24}]}
+        - {category: file_delete_detected, where: [{winlog.channel: *sysmon, event.code: 26}]}
+        - {category: file_block_executable, where: [{winlog.channel: *sysmon, event.code: 27}]}
+        - {category: file_block_shredding, where: [{winlog.channel: *sysmon, event.code: 28}]}
+        - {category: file_executable_detected, where: [{winlog.channel: *sysmon, event.code: 29}]}
+        - {category: sysmon_status, where: [{winlog.channel: *sysmon, event.code: [4, 16]}]}
+        - {category: sysmon_error, where: [{winlog.channel: *sysmon, event.code: 255}]}
+        - {service: sysmon, where: [{winlog.channel: *sysmon}]}
+        - {service: powershell, where: [{winlog.channel: *powershell}]}
+        - {service: powershell-classic, where: [{winlog.channel: Windows PowerShell}]}
+        - {service: taskscheduler, where: [{winlog.channel: Microsoft-Windows-TaskScheduler/Operational}]}
+        - {service: wmi, where: [{winlog.channel: Microsoft-Windows-WMI-Activity/Operational}]}
+        - {service: appxdeployment-server, where: [{winlog.channel: Microsoft-Windows-AppXDeploymentServer/Operational}]}
+        - {service: codeintegrity-operational, where: [{winlog.channel: Microsoft-Windows-CodeIntegrity/Operational}]}
+        - {service: firewall-as, where: [{winlog.channel: Microsoft-Windows-Windows Firewall With Advanced Security/Firewall}]}
+        - {service: msexchange-management, where: [{winlog.channel: MSExchange Management}]}
+        - {service: bits-client, where: [{winlog.channel: Microsoft-Windows-Bits-Client/Operational}]}
+        - {service: dns-client, where: [{winlog.channel: Microsoft-Windows-DNS Client Events/Operational}]}
+        - {service: dns-server, where: [{winlog.channel: DNS Server}]}
+        - {service: dns-server-audit, where: [{winlog.channel: Microsoft-Windows-DNS-Server/Audit}]}
+        - {service: dns-server-analytic, where: [{winlog.channel: Microsoft-Windows-DNS-Server/Analytical}]}
+        - {service: iis-configuration, where: [{winlog.channel: Microsoft-IIS-Configuration/Operational}]}
+        - {service: ntlm, where: [{winlog.channel: Microsoft-Windows-NTLM/Operational}]}
+        - {service: adfs, where: [{winlog.channel: AD FS/Admin}]}
+        - {service: dhcp, where: [{winlog.channel: Microsoft-Windows-DHCP-Server/Operational}]}
+        - {service: applocker, where: [{winlog.channel: [Microsoft-Windows-AppLocker/MSI and Script, Microsoft-Windows-AppLocker/EXE and DLL, Microsoft-Windows-AppLocker/Packaged app-Deployment, Microsoft-Windows-AppLocker/Packaged app-Execution]}]}
+        - {service: printservice-admin, where: [{winlog.channel: Microsoft-Windows-PrintService/Admin}]}
+        - {service: printservice-operational, where: [{winlog.channel: Microsoft-Windows-PrintService/Operational}]}
+        - {service: smbclient-security, where: [{winlog.channel: Microsoft-Windows-SmbClient/Security}]}
+        - {service: smbclient-connectivity, where: [{winlog.channel: Microsoft-Windows-SmbClient/Connectivity}]}
+        - {service: smbserver-connectivity, where: [{winlog.channel: Microsoft-Windows-SMBServer/Connectivity}]}
+        - {service: driver-framework, where: [{winlog.channel: Microsoft-Windows-DriverFrameworks-UserMode/Operational}]}
+        - {service: terminalservices-localsessionmanager, where: [{winlog.channel: Microsoft-Windows-TerminalServices-LocalSessionManager/Operational}]}
+        - {service: servicebus-client, where: [{winlog.channel: &servicebus [Microsoft-ServiceBus-Client/Operational, Microsoft-ServiceBus-Client/Admin]}]}
+        - {service: microsoft-servicebus-client, where: [{winlog.channel: *servicebus}]}
+        - {service: ldap, where: [{winlog.channel: Microsoft-Windows-LDAP-Client/Debug}]}
+        - {service: ldap_debug, where: [{winlog.channel: Microsoft-Windows-LDAP-Client/Debug}]}
+        - {service: security-mitigations, where: [{winlog.channel: [Microsoft-Windows-Security-Mitigations/Kernel Mode, Microsoft-Windows-Security-Mitigations/User Mode]}]}
+        - {service: diagnosis-scripted, where: [{winlog.channel: Microsoft-Windows-Diagnosis-Scripted/Operational}]}
+        - {service: shell-core, where: [{winlog.channel: Microsoft-Windows-Shell-Core/Operational}]}
+        - {service: openssh, where: [{winlog.channel: OpenSSH/Operational}]}
+        - {service: bitlocker, where: [{winlog.channel: Microsoft-Windows-BitLocker/BitLocker Management}]}
+        - {service: vhdmp, where: [{winlog.channel: Microsoft-Windows-VHDMP/Operational}]}
+        - {service: lsa-server, where: [{winlog.channel: Microsoft-Windows-LSA/Operational}]}
+        - {service: appxpackaging-om, where: [{winlog.channel: Microsoft-Windows-AppxPackaging/Operational}]}
+        - {service: appmodel-runtime, where: [{winlog.channel: Microsoft-Windows-AppModel-Runtime/Admin}]}
+        - {service: capi2, where: [{winlog.channel: Microsoft-Windows-CAPI2/Operational}]}
+        - {service: certificateservicesclient-lifecycle-system, where: [{winlog.channel: Microsoft-Windows-CertificateServicesClient-Lifecycle-System/Operational}]}
+        - {service: application-experience, where: [{winlog.channel: [Microsoft-Windows-Application-Experience/Program-Telemetry, Microsoft-Windows-Application-Experience/Program-Compatibility-Assistant]}]}
+        - {service: hyper-v-worker, where: [{winlog.channel: Microsoft-Windows-Hyper-V-Worker}]}
+        - {service: kernel-event-tracing, where: [{winlog.channel: Microsoft-Windows-Kernel-EventTracing}]}
+        - {service: kernel-shimengine, where: [{winlog.channel: [Microsoft-Windows-Kernel-ShimEngine/Operational, Microsoft-Windows-Kernel-ShimEngine/Diagnostic]}]}
+        - {service: ntfs, where: [{winlog.channel: Microsoft-Windows-Ntfs/Operational}]}
+        - {service: sense, where: [{winlog.channel: Microsoft-Windows-SENSE/Operational}]}
+  kubernetes:
+    - ecs_kubernetes
+    - log_sources:
+        - {service: audit, where: [{kubernetes.audit.kind: Event}]}
+        - {category: application, service: audit, where: [{kubernetes.audit.kind: Event}]}
+  zeek:
+    - ecs_zeek_beats
+    - log_sources:
+        - {service: conn, where: [{data_stream.dataset: [zeek.connection, zeek.conn]}, {event.dataset: [zeek.connection, zeek.conn]}]}
+        - {service: dce_rpc, where: [{data_stream.dataset: zeek.dce_rpc}, {event.dataset: zeek.dce_rpc}]}
+        - {service: dhcp, where: [{data_stream.dataset: zeek.dhcp}, {event.dataset: zeek.dhcp}]}
+        - {service: dns, where: [{data_stream.dataset: zeek.dns}, {event.dataset: zeek.dns}]}
+        - {service: files, where: [{data_stream.dataset: zeek.files}, {event.dataset: zeek.files}]}
+        - {service: ftp, where: [{data_stream.dataset: zeek.ftp}, {event.dataset: zeek.ftp}]}
+        - {service: http, where: [{data_stream.dataset: zeek.http}, {event.dataset: zeek.http}]}
+        - {service: kerberos, where: [{data_stream.dataset: zeek.kerberos}, {event.dataset: zeek.kerberos}]}
+        - {service: ntlm, where: [{data_stream.dataset: zeek.ntlm}, {event.dataset: zeek.ntlm}]}
+        - {service: rdp, where: [{data_stream.dataset: zeek.rdp}, {event.dataset: zeek.rdp}]}
+        - {service: smb_files, where: [{data_stream.dataset: zeek.smb_files}, {event.dataset: zeek.smb_files}]}
+        - {service: smb_mapping, where: [{data_stream.dataset: zeek.smb_mapping}, {event.dataset: zeek.smb_mapping}]}
+        - {service: smtp, where: [{data_stream.dataset: zeek.smtp}, {event.dataset: zeek.smtp}]}
+        - {service: ssh, where: [{data_stream.dataset: zeek.ssh}, {event.dataset: zeek.ssh}]}
+        - {service: ssl, where: [{data_stream.dataset: zeek.ssl}, {event.dataset: zeek.ssl}]}
+        - {service: syslog, where: [{data_stream.dataset: zeek.syslog}, {event.dataset: zeek.syslog}]}
+        - {service: weird, where: [{data_stream.dataset: zeek.weird}, {event.dataset: zeek.weird}]}
+        - {service: x509, where: [{data_stream.dataset: zeek.x509}, {event.dataset: zeek.x509}]}
   macos:
     - fields: &endpoint
         CommandLine: process.command_line
@@ -44,6 +155,9 @@ sigma:
         DestinationPort: destination.port
         SourceIp: source.ip
         SourcePort: source.port
+    - log_sources:
+        - {category: process_creation, where: [{event.category: process, event.type: start}]}
+        - {category: file_event, where: [{event.category: file, event.type: creation}]}
   linux:
     - fields: *endpoint
     - service: auditd
@@ -69,3 +183,16 @@ sigma:
         name: auditd.log.name
         nametype: auditd.log.nametype
         unit: auditd.log.unit
+    - log_sources:
+        - {category: process_creation, where: [{event.category: process, event.type: start}]}
+        - {category: network_connection, where: [{event.category: network, event.type: start}]}
+        - {category: file_event, where: [{event.category: file, event.type: creation}]}
+        - {service: auditd, where: [{data_stream.dataset: [auditd.log, auditd_manager.auditd]}, {event.dataset: [auditd.log, auditd_manager.auditd]}]}
+        - {service: auth, where: [{data_stream.dataset: system.auth}, {event.dataset: system.auth}]}
+        - {service: syslog, where: [{data_stream.dataset: system.syslog}, {event.dataset: system.syslog}]}
+        - {service: sshd, where: [{process.name: sshd}]}
+        - {service: sudo, where: [{process.name: sudo}]}
+        - {service: cron, where: [{process.name: [cron, crond]}]}
+        - {service: clamav, where: [{process.name: [clamd, freshclam]}]}
+        - {service: guacamole, where: [{process.name: guacd}]}
+        - {service: vsftpd, where: [{process.name: vsftpd}]}

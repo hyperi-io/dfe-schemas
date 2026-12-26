@@ -29,3 +29,19 @@ The ECS map's `auditd` step fits the records of Elastic's `auditd` integration, 
 `make validate` checks every `engines.yaml` entry and loads `types.yaml` through dfe-engine's registry. `make test` checks the rest.
 
 An entry in `ddl.yaml` renders as `INDEX <name> <expression> TYPE <type> GRANULARITY <n>`. `expression` defaults to `{col}`, the backticked column, `suffix` is appended to the index name for a use case that needs two indexes, and `{dims}` in `type` is the use case's argument, as in `similarity_search(768)`. `indexes` is a list, or `by_cardinality` with a list each for `low`, `high` and `unknown`. An entry's `when_nullable` gives the type and granularity for a Nullable column, because `set(0)` prunes nothing on a Nullable column.
+
+## Sigma log sources
+
+A product's list in the `sigma` block can also hold a `log_sources` step, which renames nothing. It says which of a source's events each Sigma log source means, and dfe-engine ANDs that test into the compiled rule.
+
+Each entry has a `category`, a `service` or both, and `where`, a list of alternatives. An alternative maps a field to one value or a list of values. An event matches when every field of any one alternative does, and an empty `where` matches every event.
+
+```yaml
+- log_sources:
+    - category: process_creation
+      where:
+        - {winlog.channel: Microsoft-Windows-Sysmon/Operational, event.code: 1}
+        - {winlog.channel: Security, event.code: 4688}
+```
+
+A rule naming a category and a service uses the entry holding both, and otherwise needs an entry for each. A rule is rejected when its log source has no entry, or when the source lacks a field the entry tests. A source's Sigma view can add or replace entries. The `cim` map lists none, so a CIM source declares its own.

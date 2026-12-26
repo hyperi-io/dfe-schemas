@@ -1,6 +1,6 @@
 # Kafka topics (`topics/kafka.yaml`)
 
-`topics/kafka.yaml` is the one definition of the topic naming rule, the topic defaults and the bootstrap set. dfe-engine creates the bootstrap topics from it at boot, through the manifest, and nothing else creates them. When two components disagree about a topic, a tier ships without a topic its apps write to, and the failure surfaces as produce errors on the DLQ path.
+`topics/kafka.yaml` is the one definition of the topic naming rule, the topic defaults and the bootstrap set. dfe-engine creates the bootstrap topics from it at boot (through the manifest) and nothing else creates them. When two components disagree about a topic, a tier ships without a topic its apps write to. The failure surfaces as produce errors on the DLQ path.
 
 A source's records arrive on `<source>_land`, before any transform. A source with a transform has a `<source>_load` topic as well, which the transform writes and the loader reads. `main` is the `_source` label of the landing table.
 
@@ -12,7 +12,9 @@ Landing topics keep 24 hours: Kafka is the buffer in front of dfe-archiver, so t
 
 `main_land` is created up front so a bare deploy comes up. dfe-loader discovers `*_land` topics and treats finding none as fatal, so without one it restarts until something publishes, and nothing can publish through a loader that is down.
 
-Each fleet app has a dead-letter topic (`dfe_receiver_dlq`, `dfe_loader_dlq`, `dfe_archiver_dlq`, `dfe_fetcher_dlq`), and the transform family shares `dfe_transform_dlq`. The apps run a read-only root filesystem, so on a deployment with Kafka each app chart points its DLQ at the matching topic. A deployment without Kafka creates none of these topics, and dfe-infra turns the receiver's and loader's DLQs off there.
+The receiver, loader, archiver and fetcher each have a dead-letter topic (`dfe_receiver_dlq` and so on). dfe-transform-vrl and dfe-transform-vector share `dfe_transform_dlq`. dfe-transform-elastic writes its dead letters to files on its pod's volume.
+
+The first four can't write a DLQ file because their charts set a read-only root filesystem. So on a deployment with Kafka each chart points its app at the matching topic. A deployment without Kafka creates none of these topics and dfe-infra turns all four DLQs off.
 
 ## Tiered storage
 
@@ -22,8 +24,15 @@ The `tiered` block renders `remote.storage.enable` on the landing topics when th
 
 ## Deriving a deployment's topics
 
-A deployment's full topic set is the bootstrap set plus a landing topic for every active source and a `_load` topic for each source with a transform. The sink of an idle transform is left out: scalo's resolver drops `<base>_land` from an auto-discovered subscription when `<base>_load` exists, so creating the sink of a transform that produces nothing stops the loader reading that source. A source that lands on the default landing topic adds no landing topic of its own.
+A deployment's full topic set is the bootstrap set plus what dfe-engine derives from its sources: a landing topic for each source and a `_load` topic for each source with a transform in its deployed version. A source that lands on the default landing topic adds no landing topic of its own.
 
-The engine's Kafka user can create, alter and delete topics. Altering raises a partition count when a source's throughput grows and destroys no record.
+scalo's resolver drops `<base>_land` from an auto-discovered subscription when `<base>_load` exists. A `_load` topic nothing writes to therefore stops the loader reading that source.
 
-Where the engine manages topics, deleting a source removes the topics its deploys created and the records on them. Dropping a transform removes the `_load` topic once the transform has stopped and every record on it is read. dfe-infra grants the engine Delete on every topic, so whoever holds its credential can delete any topic.
+## Topic permissions and deletion
+
+dfe-infra grants the engine's Kafka user Create, Alter and Delete on every topic. Whoever holds its credential can delete any topic. Altering raises a partition count when a source's throughput grows and destroys no record.
+
+`DFE_ENGINE_KAFKA_ENSURE_TOPICS` says whether the engine manages source topics. Unset, it does where the deployment has a bus. Where it manages them, two things delete a topic:
+
+- Deleting a source deletes the topics its deploys created and every record on them.
+- Deploying a version with no transform deletes the source's `_load` topic, once no transform is writing to it and every record on it is read.

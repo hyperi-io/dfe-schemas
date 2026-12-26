@@ -42,16 +42,15 @@ From a clone, `make render` renders every object on every platform with nothing 
 
 ## Configuration
 
-The package reads its shipped trees unless a caller passes `load_manifest(root=...)`. `DFE_ENGINE_SCHEMAS_DIR` is a dfe-engine setting that points the engine at a directory you supply. A partial one overrides the common-header profiles and registries it holds, and a whole tree (`common-header/` and `manifest.yaml`) replaces the shipped one. The shipped files are read-only defaults. The wheel's semver is the one version this package has. dfe-infra's `versions.yaml` records that wheel version per stack, and dfe-engine pins it as a floor.
+The package reads its shipped trees by default. `load_manifest`, `load_profile` and the other readers take a `root` for another tree.
+
+`DFE_ENGINE_SCHEMAS_DIR` is a dfe-engine setting that points the engine at a directory you supply. A partial tree overrides the common-header profiles and registries it holds. A whole tree (`common-header/` and `manifest.yaml`) replaces the shipped one.
+
+The wheel's semver is the one version this package has. dfe-infra's `versions.yaml` records it per stack and dfe-engine pins it as a floor.
 
 ## Adding a table
 
-1. Write the definition: a table in exact ClickHouse types under `tables/<area>/<name>.yaml`, or a view under `views/<name>.sql`.
-2. Add it to `manifest.yaml`, after whatever it depends on, with its `kind`, `database` and whether additive changes may be applied automatically.
-3. `make render` and `make test`.
-4. Merge, cut a release so the wheel reaches PyPI, then raise the `dfe-schemas` floor in dfe-engine and release it. The engine image ships the wheel its `uv.lock` pins.
-
-Changing a table is another version entry, never an edit. Each version is a complete column snapshot and a published one is immutable.
+A table is a definition file and a `manifest.yaml` entry, released in this wheel and then in dfe-engine. The steps are in [Adding an object](docs/manifest.md#adding-an-object).
 
 ## Documentation
 

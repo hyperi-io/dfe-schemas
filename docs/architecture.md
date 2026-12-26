@@ -1,6 +1,6 @@
 # dfe-schemas architecture
 
-dfe-schemas defines every ClickHouse object and Kafka bootstrap topic a DFE deployment creates, and renders each one to the DDL that creates it. dfe-engine is the one thing that applies it, from the wheel it pins.
+dfe-schemas defines the core ClickHouse objects and Kafka bootstrap topics a DFE deployment creates and renders each one to DDL or a topic spec. dfe-engine is the one thing that applies them, from the wheel it pins.
 
 ```mermaid
 ---
@@ -59,7 +59,7 @@ flowchart LR
   accDescr: Inside dfe-schemas the renderer reads the manifest and the definitions it names. It hands checksummed statements to dfe-engine, which creates the ClickHouse objects and the Kafka bootstrap topics. dfe-loader reads the deployed columns from ClickHouse at runtime.
   subgraph pkg["dfe-schemas"]
     direction LR
-    manifest[["<b>Manifest</b><br/><span>names every object, in order</span>"]]
+    manifest[["<b>Manifest</b><br/><span>names the core objects, in order</span>"]]
     defs[["<b>Definitions</b><br/><span>the YAML and SQL trees</span>"]]
     renderer[["<b>Renderer</b><br/><span>checksummed statements</span>"]]
     manifest --> renderer
@@ -100,28 +100,26 @@ flowchart LR
 ## How data flows
 
 1. A **Definition** describes one object: a table's columns in YAML, a view in SQL, a role or a topic.
-2. The **Manifest** names every object a deployment creates, in the order it creates them, and which definition each one comes from.
+2. The **Manifest** names every core object in the order a deployment creates them, with the definition each one comes from. A source's table isn't in it: that table is created when the source is deployed.
 3. The **Renderer** turns each manifest entry into statements for one ClickHouse platform, with a checksum that leaves the platform out.
 4. **dfe-engine** reads the pinned wheel at boot, takes the schema lock, and compares each checksum with `dfe.schema_migrations` and the live server. It applies what is absent or additively changed and records the dfe-schemas version each object came from.
 5. **dfe-loader** reads the deployed columns from ClickHouse's `system.columns`, never from this repo.
 
-A change to a table, view, role or topic reaches a deployment through an engine release: the engine image ships the wheel its `uv.lock` pins, and nothing reads this repository directly. A deployment that sets `DFE_ENGINE_SCHEMAS_DIR` to a whole tree (`common-header/` and `manifest.yaml`) reads that one instead. A partial tree overrides the common-header profiles and registries it holds. A change to the catalogue's `detect` blocks reaches one through a dfe-transform-elastic release, which builds its marker table from the wheel version it pins.
+A change to a table, view, role or topic reaches a deployment through an engine release: the engine image ships the wheel its `uv.lock` pins. Nothing reads this repository directly. A deployment that sets `DFE_ENGINE_SCHEMAS_DIR` to a whole tree (`common-header/` and `manifest.yaml`) reads that one instead. A partial tree overrides the common-header profiles and registries it holds. A change to the catalogue's `detect` blocks reaches one through a dfe-transform-elastic release, which builds its marker table from the wheel version it pins.
 
 ## Components
 
-The three parts inside dfe-schemas, and the page on each:
+The manifest is `manifest.yaml` and the renderer is `dfe_schemas.render`. The definition trees are `tables/`, `views/`, `roles/`, `topics/`, `common-header/`, `meta/`, `hunts/`, `dlq/`, `derived/`, `additional/`, `sources/`, `catalogue/`, `compat-profiles/` and `registries/`.
 
 | Part | Role | Page |
 | --- | --- | --- |
-| Manifest | Every object a deployment creates, in order | [manifest.md](manifest.md) |
+| Manifest | The core objects, in the order they apply | [manifest.md](manifest.md) |
 | Definitions | The YAML and SQL trees | [definitions.md](definitions.md) |
 | Renderer | Statements for one platform, with a checksum | [renderer.md](renderer.md) |
 
-The manifest is `manifest.yaml` and the renderer is `dfe_schemas.render`. The definition trees are `tables/`, `views/`, `roles/`, `topics/`, `common-header/`, `meta/`, `hunts/`, `dlq/`, `derived/`, `additional/`, `sources/`, `catalogue/`, `compat-profiles/` and `registries/`.
-
 ## External dependencies
 
-What dfe-schemas needs around it. dfe-engine declares the wheel by range in its `pyproject.toml`.
+dfe-engine declares the wheel by range in its `pyproject.toml`.
 
 | Dependency | Needed for | Swappable |
 |---|---|---|
@@ -142,25 +140,25 @@ dfe-engine rejects a self-hosted server missing any of these at startup. The con
 
 ## Design considerations
 
-Security: A `CREATE TABLE` puts its database, table and column names, and the index names built from a column, through `quote_ident`, which rejects anything that could end a statement early. A definition's raw clauses go in as written: `order_by`, `partition_by`, `indexes`, `default`, `codec`, `ch_type` and the engine arguments. `CREATE DATABASE` takes a bare identifier alone. Roles and grants are definitions like any table, so access changes are reviewed in the same PR as the schema.
+Security: A `CREATE TABLE` puts its database, table, column and column-derived index names through `quote_ident`, which rejects anything that could end a statement early. A definition's raw clauses go in as written: `order_by`, `partition_by`, `indexes`, `default`, `materialized`, `codec`, `ch_type`, `ch_override` and the engine arguments. So does the SQL of a view. `CREATE DATABASE` takes a bare identifier alone. Roles and grants are definitions like any table so access changes are reviewed in the same PR as the schema.
 
-Reliability: Every statement can run twice: an `IF NOT EXISTS` creates, a view is replaced, and a role, settings profile or quota is altered back to its definition. A dependency declared later than its user is rejected, because that apply fails on a fresh cluster and succeeds on every re-run.
+Reliability: Every statement can run twice: an `IF NOT EXISTS` creates, a view is replaced and a role, settings profile or quota is altered back to its definition. A dependency declared later than its user is rejected, because that apply fails on a fresh cluster and succeeds on every re-run.
 
-Operations: A published schema version is immutable. A change is a new version entry, so a pinned consumer keeps what it resolved.
+Operations: A published schema version is immutable. A change is a new version entry so a pinned consumer keeps what it resolved.
 
-Performance: Each column's use case picks its skip index from `registries/ddl.yaml`, and a TTL aligned with the partition key drops whole parts.
+Performance: Each column's use case picks its skip index from `registries/ddl.yaml` and a TTL aligned with the partition key drops whole parts.
 
 ## Why it's built this way
 
 One list, one applier: The core objects a deployment creates are in one file. Adding a table is a manifest entry and a definition, never engine code, a Job or an init container.
 
-`Replicated` engines everywhere: A literal plain engine is accepted on a cluster and lands on one replica, where every query succeeds and the answer depends on which node answered. So there is one engine form, and no plain fallback.
+`Replicated` engines everywhere: A literal plain engine is accepted on a cluster and lands on one replica, where every query succeeds and the answer depends on which node answered. So there is one engine form and no plain fallback.
 
-A package, not a submodule: The trees sit at the repo root so a checkout reads as itself, and the wheel has a copy as package data. `schemas_root()` picks whichever exists.
+One package: The trees sit at the repo root and the wheel has a copy as package data. `schemas_root()` picks whichever exists.
 
-`ruamel.yaml`, not PyYAML: YAML 1.1 reads an unquoted `on` or `no` as a boolean and YAML 1.2 doesn't. dfe-engine reads the schema trees with the same parser, so both get one answer. Its `catalogue/` reader is PyYAML, so quote those words in a catalogue file.
+`ruamel.yaml`: It reads YAML 1.2, where an unquoted `on` or `no` is a string. dfe-engine reads the schema trees with the same parser. Its `catalogue/` reader is PyYAML, which reads those words as booleans. Quote them in a catalogue file.
 
-Validation outside the main CI workflow: `make validate` borrows dfe-engine's loader for the `meta/` models. Running it from `ci.yml` would put dfe-engine in this repo's dependency graph, a cycle, so it runs from `validate-schemas.yml`.
+Validation outside the main CI workflow: `make validate` borrows dfe-engine's loader for the `meta/` models. Running it from `ci.yml` would put dfe-engine in this repo's dependency graph, which is a cycle. It runs from `validate-schemas.yml`.
 
 ## Diagram map
 

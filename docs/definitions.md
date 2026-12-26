@@ -10,7 +10,7 @@ A definition describes one object a deployment creates, and the definition trees
 | Endpoints | none, they are files |
 | Metrics | - |
 
-The wheel has the trees as package data under `dfe_schemas/data/`. `registries/types.yaml` maps DFE primitives to ClickHouse types, and `DFE_ENGINE_SCHEMAS_DIR` points dfe-engine at another tree.
+The wheel has the trees as package data under `dfe_schemas/data/`. `registries/types.yaml` maps DFE primitives to ClickHouse types and `DFE_ENGINE_SCHEMAS_DIR` points dfe-engine at another tree.
 
 Two families of definition exist, and which one a file belongs to decides how its column types resolve.
 
@@ -102,7 +102,7 @@ flowchart TB
 
 1. `tables/**` is written in exact ClickHouse types, because those columns are engine state and telemetry with nothing to map from.
 2. `common-header/**`, `meta/**`, `hunts/**`, `dlq/**` and `additional/**` use DFE primitives, and the **Type registry** maps each to a ClickHouse type.
-3. Composition puts the header columns first, then what the composed definition adds. The header wins, so a source can't redefine `_org_id`.
+3. Composition puts the header columns first, then what the composed definition adds. The header wins so a source can't redefine `_org_id`.
 4. The **Manifest** names the file each object comes from, and the **Renderer** reads it.
 
 A definition may drop header columns by name with `profile_exclude`. `hunts/results.yaml` drops `_raw` and `_tags`, because a detection references its source by `matched_uuid`. A second copy of the payload text, and an index over it, earn nothing.
@@ -126,9 +126,9 @@ Versions follow SchemaVer: model, addition, revision. A published version is imm
 
 ## Views and core sources
 
-The SQL files under `views/` are the built-in analytics, overview, system and usage views. A view file opens with `CREATE OR REPLACE VIEW {db}.<name>`, and each `${name}` in it takes a value from `dfe_schemas.usage`.
+The SQL files under `views/` are the built-in analytics, overview, system and usage views. A view file opens with `CREATE OR REPLACE VIEW {db}.<name>` and each `${name}` in it takes a value from `dfe_schemas.usage`.
 
-`sources/main.yaml` is the source in front of the landing table. When dfe-engine has a schemas directory it adopts the file at each start, and no API write can edit that source. `sources/dfe-alerts.yaml` puts a source in front of the detection table, so a hunt can query earlier detections. The engine copies it into a deployment once, when asked to seed the built-in sources, and that copy can be edited.
+`sources/main.yaml` is the source in front of the landing table. When dfe-engine has a schemas directory it adopts the file at each start and no API write can edit that source. `sources/dfe-alerts.yaml` puts a source in front of the detection table so a hunt can query earlier detections. The engine copies it into a deployment once (when asked to seed the built-in sources). That copy can be edited.
 
 ## Scaling and failure
 

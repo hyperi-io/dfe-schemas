@@ -1,6 +1,6 @@
 # Manifest
 
-`manifest.yaml` names every object a DFE deployment creates, in the order it creates them, and is one part of [dfe-schemas](architecture.md).
+`manifest.yaml` names the core objects a DFE deployment creates in the order it creates them. It is one part of [dfe-schemas](architecture.md).
 
 | Fact | Value |
 |---|---|
@@ -10,9 +10,7 @@
 | Endpoints | none, it is a file |
 | Metrics | none. `make render` prints the objects it rendered, by kind |
 
-`dfe_schemas.manifest.load_manifest` reads it, and a dfe-engine setting supplies each parameter.
-
-dfe-engine applies the manifest's objects in the order it lists them. A deployment may add objects of its own in an overlay manifest, a directory named by `DFE_ENGINE_SCHEMAS_OVERLAY_DIR`, which can't redefine a core object.
+`dfe_schemas.manifest.load_manifest` reads it. A deployment may add objects of its own in an overlay manifest, a directory named by `DFE_ENGINE_SCHEMAS_OVERLAY_DIR`, which can't redefine a core object.
 
 ```mermaid
 ---
@@ -117,19 +115,11 @@ The top-level keys:
 
 `manifest_version`: The format this file is written in. The reader rejects a version it doesn't know rather than guessing at the fields.
 
-`parameters`: The deployment values the renderer substitutes: the data database, the default retention, Kafka tiered storage. Each names the setting that supplies it. The ClickHouse platform is not one of them: it is probed from the server.
+`parameters`: The deployment values the renderer substitutes: the data database, the default retention, Kafka tiered storage. Each names the dfe-engine setting that supplies it and its default. The ClickHouse platform is not one of them: it is probed from the server.
 
-`databases`: The databases objects land in, by KEY. An entry takes `key` and one of `parameter` (the deployment supplies the name) or `name` (fixed), and any other key is rejected.
+`databases`: The databases objects land in, by KEY. An entry takes `key` and one of `parameter` (the deployment supplies the name) or `name` (fixed). Any other key is rejected.
 
 `objects`: The list.
-
-Each parameter has a dfe-engine setting and a default:
-
-| Parameter | Setting | Default |
-| --- | --- | --- |
-| `data_database` | `DFE_ENGINE_CLICKHOUSE_DATA_DATABASE` | `dfe` |
-| `default_ttl_days` | `DFE_ENGINE_CLICKHOUSE_DEFAULT_TTL_DAYS` | `90` |
-| `kafka_tiered_storage` | `DFE_ENGINE_KAFKA_TIERED_STORAGE` | `false` |
 
 `default_ttl_days: 0` gives a table no default retention.
 
@@ -137,9 +127,9 @@ A database is addressed by key rather than by name because a deployment can rena
 
 ## Object keys
 
-Each entry under `objects` takes these keys, and any other is rejected:
+Each entry under `objects` takes these keys and rejects any other:
 
-`id`: Unique across the manifest. Two definitions claiming one name means whichever applies second wins, so this is checked.
+`id`: Unique across the manifest. The reader rejects a repeated `id`. Two ids can still render one object name, where whichever applies second is ignored or overwrites the first. `make render` and the test suite reject that.
 
 `kind`: `database`, `table`, `materialized_view`, `view`, `role` or `topic`.
 
@@ -153,15 +143,24 @@ Each entry under `objects` takes these keys, and any other is rejected:
 
 `compose`: A second definition composed over the header (or used alone), such as `hunts/results` for the detection table.
 
-`additive`: On a table, whether a new column may be added to the live one automatically. A changed column type or codec, ORDER BY, PARTITION BY or TTL is drift either way and is left as it is, with two ways round it. A new default retention moves the TTL of each table that follows it, and `dfe schema apply --allow-drift` applies a column type or TTL change.
+`additive`: On a table, whether a new column may be added to the live one automatically. A changed column type or codec, ORDER BY, PARTITION BY or TTL is drift either way and is left as it is, with two ways round it. A new default retention moves the TTL of each table that follows it and `dfe schema apply --allow-drift` applies a column type or TTL change.
 
 `optional`: The apply may skip this object without failing the pass.
 
 `depends_on`: Ids declared EARLIER in the list.
 
-Row policies are not manifest objects. dfe-engine's reconciler writes a RESTRICTIVE policy on every table that has `_org_id`, read off the live server, and a `USING 0` one on each tenant-reachable table that doesn't. It takes the policy name from `naming.row_policy` and the tenant setting from `tenant.setting` in `roles/clickhouse.yaml`. The predicate is the engine's: nothing reads the catalogue's `tenant.predicate`.
+Row policies are not manifest objects. dfe-engine's reconciler writes a RESTRICTIVE policy on every live table that has `_org_id`. A tenant-reachable table without one gets a `USING 0` policy. It takes the policy name from `naming.row_policy` and the tenant setting from `tenant.setting` in `roles/clickhouse.yaml`. The predicate is the engine's: nothing reads the catalogue's `tenant.predicate`.
 
 Per-source tables are not manifest objects either. The manifest is the set a deployment creates before anything streams. A source's table is created when that source is deployed, through the same table renderer.
+
+## Adding an object
+
+1. Write the definition: a table in exact ClickHouse types under `tables/<area>/<name>.yaml` or a view under `views/<name>.sql`.
+2. Add an entry to `manifest.yaml`, after everything it depends on. It needs `id`, `kind`, `database`, `defines` and `additive`. Add `depends_on` where it has a dependency.
+3. Run `make render` and `make test`.
+4. Merge and cut a release so the wheel reaches PyPI. Raise the `dfe-schemas` floor in dfe-engine, relock and release it: the engine image ships the wheel its `uv.lock` pins.
+
+Changing a table is another version entry, never an edit. Each version is a complete column snapshot and a published one is immutable.
 
 ## Scaling and failure
 
@@ -169,16 +168,16 @@ Per-source tables are not manifest objects either. The manifest is the set a dep
 
 `make render` (`scripts/render_manifest.py`) renders every object for both ClickHouse platforms and fails on:
 
-* a duplicate `id`, or a `depends_on` that is unknown or declared later
-* two objects rendering to the same qualified name
-* a definition that will not render on some platform, such as a refreshable materialised view with a `refresh` that is not an `EVERY` or `AFTER` schedule
-* a table that stores rows with an engine that is not `Replicated*`, or one that writes a Keeper path and replica into its engine
-* a statement other than the self-hosted CREATE DATABASE that has `ON CLUSTER`
-* a statement naming a `<database>.<object>` the manifest doesn't declare
-* a checksum that differs between platforms
+- a duplicate `id` or a `depends_on` that is unknown or declared later
+- two objects rendering to the same qualified name
+- a definition that will not render on some platform, such as a refreshable materialised view with a `refresh` that is not an `EVERY` or `AFTER` schedule
+- a table that stores rows with an engine that is not `Replicated*` or one that writes a Keeper path and replica into its engine
+- a statement other than the self-hosted CREATE DATABASE that has `ON CLUSTER`
+- a statement naming a `<database>.<object>` the manifest doesn't declare
+- a checksum that differs between platforms
 
 The checksum and the one engine form are on the [Renderer](renderer.md) page.
 
 ## Related
 
-* [Definitions](definitions.md), [Renderer](renderer.md), [ClickHouse platforms](clickhouse-platform.md)
+- [Definitions](definitions.md), [Renderer](renderer.md), [ClickHouse platforms](clickhouse-platform.md)

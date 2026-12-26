@@ -2,25 +2,13 @@
 
 The fixed lists dfe-engine validates and renders against live in `registries/`, and nowhere else.
 
-`engines.yaml` lists table engine variants a source may select. `arguments` is `none`, `optional` or `required`, and `argument_hint` is what goes inside the parentheses. dfe-engine reads it to validate a source on save and to serve `GET /api/v1/sources/engines`, the console's engine list.
+`engines.yaml` lists table engine variants a source may select. `arguments` is `none`, `optional` or `required` and `argument_hint` is what goes inside the parentheses. dfe-engine reads it to validate a source on save and to serve `GET /api/v1/sources/engines`, the console's engine list.
 
-`types.yaml` lists column primitives and their ClickHouse type, codec and nullability, plus use-case, attribute and `ch_override` rules, and the labels and override options a schema form offers. dfe-engine reads it to validate columns and to serve the schema form's vocabulary, and the renderer reads it for DDL.
+`types.yaml` lists column primitives and their ClickHouse type, codec and nullability. It also has the use-case, attribute and `ch_override` rules and the labels and override options a schema form offers. dfe-engine reads it to validate columns and to serve the schema form's vocabulary. The renderer reads it for DDL.
 
 `ddl.yaml` is the DDL catalogue: table defaults (index granularity, partition column and functions) and the index each use case renders. The renderer reads it.
 
-`field-maps/<standard>/_default.yaml` lists the default field map for each view standard: `cim`, `ecs`, `ocsf` and `sigma`. dfe-engine seeds its field-map store from it.
-
-The `sigma` block in the `cim`, `ecs` and `sigma` maps says how a Sigma rule's fields are renamed, so a hunt reads the names the source holds. OCSF has no such block, so a hunt from a Sigma rule on an OCSF source is rejected. The block is keyed by the rule's `product`, with `"*"` for the products not listed. An empty list keeps the rule's names, and a product with no entry is rejected. A rule that names no product takes `"*"`, or is rejected where there is none.
-
-Steps apply in order. A step is one of three things:
-
-- The name of a mapping an installed pySigma package holds, such as `ecs_windows`.
-- A `fields` table, with an optional `category` or `service` that limits it to those rules. A target is a field name, `process.args[1]` for one item of a list (counted from 0), or a list of names. A rule matches when any name in the list does.
-- A `prefixes` table, limited the same way: the start of a name, and what replaces it.
-
-The CIM map takes the dataset off the names `splunk_cim` writes, so `Processes.user` reads `user`. `splunk_cim` rejects a rule type it has no data model for.
-
-The ECS map's `auditd` step fits the records of Elastic's `auditd` integration, which the auditd parser in dfe-transform-elastic also writes. The `auditd_manager` integration joins an event's records into one, so rules that test a single record's `type` don't match its data.
+`field-maps/<standard>/_default.yaml` lists the default field map for each view standard: `cim`, `ecs`, `ocsf` and `sigma`. dfe-engine seeds its field-map store from it. [The `sigma` block](#sigma-field-names) says how a Sigma rule's fields are renamed.
 
 `catalogue-tags.yaml` lists the [catalogue](catalogue.md)'s folders, with the name and description the console shows. dfe-engine serves it at `GET /api/v1/sources/catalogue-tags`.
 
@@ -28,7 +16,19 @@ The ECS map's `auditd` step fits the records of Elastic's `auditd` integration, 
 
 `make validate` checks every `engines.yaml` entry and loads `types.yaml` through dfe-engine's registry. `make test` checks the rest.
 
-An entry in `ddl.yaml` renders as `INDEX <name> <expression> TYPE <type> GRANULARITY <n>`. `expression` defaults to `{col}`, the backticked column, `suffix` is appended to the index name for a use case that needs two indexes, and `{dims}` in `type` is the use case's argument, as in `similarity_search(768)`. `indexes` is a list, or `by_cardinality` with a list each for `low`, `high` and `unknown`. An entry's `when_nullable` gives the type and granularity for a Nullable column, because `set(0)` prunes nothing on a Nullable column.
+## Sigma field names
+
+The `sigma` block in the `cim`, `ecs` and `sigma` maps says how a Sigma rule's fields are renamed so a hunt reads the names the source holds. OCSF has no such block so a hunt from a Sigma rule on an OCSF source is rejected. The block is keyed by the rule's `product`. A product with no entry takes `"*"` and so does a rule that names no product. The `ecs` map has no `"*"` and rejects both. An empty list keeps the rule's names.
+
+Steps apply in order. A renaming step is one of three things:
+
+- The name of a mapping an installed pySigma package holds, such as `ecs_windows`.
+- A `fields` table, with an optional `category` or `service` that limits it to those rules. A target is a field name, `process.args[1]` for one item of a list (counted from 0) or a list of names. A rule matches when any name in the list does.
+- A `prefixes` table, limited the same way: the start of a name and what replaces it.
+
+The CIM map takes the dataset off the names `splunk_cim` writes so `Processes.user` reads `user`. `splunk_cim` rejects a rule type it has no data model for.
+
+The ECS map's `auditd` step fits the records of Elastic's `auditd` integration, which the auditd parser in dfe-transform-elastic also writes. The `auditd_manager` integration joins an event's records into one so rules that test a single record's `type` don't match its data.
 
 ## Sigma log sources
 
@@ -45,3 +45,7 @@ Each entry has a `category`, a `service` or both, and `where`, a list of alterna
 ```
 
 A rule naming a category and a service uses the entry holding both, and otherwise needs an entry for each. A rule is rejected when its log source has no entry, or when the source lacks a field the entry tests. A source's Sigma view can add or replace entries. The `cim` map lists none, so a CIM source declares its own.
+
+## Index entries in `ddl.yaml`
+
+An entry in `ddl.yaml` renders as `INDEX <name> <expression> TYPE <type> GRANULARITY <n>`. `expression` defaults to `{col}` (the backticked column). `suffix` is appended to the index name for a use case that needs two indexes. `{dims}` in `type` is the use case's argument, as in `similarity_search(768)`. `indexes` is a list or `by_cardinality` with a list each for `low`, `high` and `unknown`. An entry's `when_nullable` gives the type and granularity for a Nullable column, because `set(0)` prunes nothing on a Nullable column.

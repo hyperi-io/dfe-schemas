@@ -29,8 +29,7 @@ def test_schemas_root_finds_the_trees():
         "topics",
     ):
         assert (root / tree).is_dir(), f"{tree} missing under {root}"
-    # The file name matches the table name: a file called default.yaml declaring
-    # a table called main is how the engine ended up creating dfe.default.
+    # The engine creates a table by its file's name, so the two have to match.
     assert (root / "tables" / "core" / "main.yaml").is_file()
 
 

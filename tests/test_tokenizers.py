@@ -14,14 +14,8 @@ The rename landed as a backward-incompatible change: `default` became
 the CREATE with `Unknown tokenizer`, so the table never exists and the source
 that needed it never lands a row.
 
-The whole tree was migrated except two `index:` strings in the timeseries common
-header, and those survived because the renderer dropped a column's declared
-index and rendered the use_case template instead. The moment the engine started
-honouring the declared string, every new source on the default profile failed to
-deploy.
-
-So this asserts the names rather than the rendering: a tokenizer is only ever
-read by the server, and the server is the thing that refuses it.
+This asserts the names rather than the rendering, because only the server reads
+a tokenizer and rejects a name it doesn't have.
 """
 
 import re

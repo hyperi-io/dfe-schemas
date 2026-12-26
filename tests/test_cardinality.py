@@ -12,8 +12,6 @@ The storage wrapper and the ``exact_match`` index must agree. These tests pin th
 ``LowCardinality(...)`` on the column and ``set(0)`` under ``exact_match``,
 ``high`` and ``unknown`` get neither -- and pin the refusal when a column
 declares the two against each other.
-
-ClickHouse accepts every type and index string below.
 """
 
 from pathlib import Path
@@ -85,7 +83,7 @@ def test_a_column_declaring_nothing_is_unknown(tmp_path):
 
 
 def test_the_retired_attribute_still_reads_as_low(tmp_path):
-    """26 shipped schemas carry it; it declares `low` rather than a second home."""
+    """Shipped schemas carry it, and it declares `low`."""
     columns = "      - name: c\n        type: string\n        attribute: [lowcardinality]\n"
     column = one_column(tmp_path, columns)
     assert column.cardinality == "low"
@@ -106,7 +104,7 @@ def test_a_cardinality_the_vocabulary_does_not_carry_is_refused(tmp_path):
 
 
 def test_declaring_the_attribute_against_the_cardinality_is_refused(tmp_path):
-    """The disagreement between the two homes is the defect this change removes."""
+    """A column can't say `high` in one key and `low` in the other."""
     columns = (
         "      - name: c\n        type: string\n"
         "        cardinality: high\n        attribute: [lowcardinality]\n"
@@ -283,6 +281,6 @@ def test_the_registry_declares_the_same_vocabulary():
 
 
 def test_every_shipped_schema_still_renders(renderer):
-    """The fold has to leave the 26 shipped schemas rendering exactly as before."""
+    """Every shipped object renders at least one statement."""
     for obj in load_manifest(root=ROOT).objects:
         assert renderer.render(obj).statements

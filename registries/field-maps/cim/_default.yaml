@@ -15,10 +15,35 @@ mappings:
   process_id: process_pid
   parent_process_name: process_parent_name
   parent_process_id: process_parent_pid
+  process_path: process_executable
+  parent_process: process_parent_command_line
+  parent_process_path: process_parent_executable
+  process_current_directory: process_working_directory
+  process_guid: process_entity_id
+  parent_process_guid: process_parent_entity_id
+  original_file_name: process_pe_original_file_name
   file_name: file_name
   file_path: file_path
+  file_create_time: file_created
+  registry_key_name: registry_path
+  registry_value_data: registry_data_strings
   service_name: service_name
   action: event_action
+  app: network_protocol
+  transport: network_transport
+  url: url_original
+  uri_path: url_path
+  uri_query: url_query
+  http_method: http_request_method
+  http_referrer: http_request_referrer
+  http_user_agent: user_agent_original
+  query: dns_question_name
+  query_type: dns_question_type
+  answer: dns_answers_name
+  record_type: dns_answers_type
+  ttl: dns_answers_ttl
+  reply_code_id: dns_response_code
+  transaction_id: dns_id
 # The steps that rename a Sigma rule's fields to this standard's (docs/registries.md).
 sigma:
   windows:

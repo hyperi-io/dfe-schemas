@@ -92,8 +92,9 @@ def stalled(deployed: ClickHouse) -> ClickHouse:
     """A second deployment's usage objects, roles excluded, whose rollup state a test owns.
 
     Roles are server-wide, so a second apply would re-grant them onto this database.
+    A scheduled refresh would move the state under a test, so no materialised view is made.
     """
-    _deploy(deployed, STALLED, skip=("topic", "role"))
+    _deploy(deployed, STALLED, skip=("topic", "role", "materialized_view"))
     return deployed
 
 

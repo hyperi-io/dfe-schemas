@@ -24,6 +24,7 @@ changed" rather than "was it applied somewhere else".
 
 import hashlib
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
@@ -51,6 +52,7 @@ from dfe_schemas.loader import (
     load_version_entry,
     quote_ident,
     read_yaml,
+    reject_unread_keys,
     resolve,
 )
 from dfe_schemas.manifest import Manifest, ManifestObject
@@ -221,7 +223,7 @@ def one_ddl_violations(rendered: RenderedObject) -> list[str]:
     return [problem for statement in rendered.statements for problem in ddl_violations(statement)]
 
 
-def checksum(statements: tuple[str, ...] | list[str]) -> str:
+def checksum(statements: Iterable[str]) -> str:
     """sha256 over the statements with the platform token out and space collapsed.
 
     Whitespace inside a string literal or a quoted name is kept, because it
@@ -240,7 +242,7 @@ def checksum(statements: tuple[str, ...] | list[str]) -> str:
 
 
 def _sub_code(pattern: re.Pattern[str], replacement: str, text: str) -> str:
-    """``pattern.sub`` that leaves a match inside a literal, quoted name or comment alone."""
+    """Substitute *pattern*, leaving a match inside a literal, quoted name or comment alone."""
     verbatim = [span.span() for span in _VERBATIM_RE.finditer(text)]
 
     def substitute(match: re.Match[str]) -> str:
@@ -389,6 +391,25 @@ class TableSpec:
     index_granularity: int | None = None
     projection_order_by: str | None = None
     comment: str | None = None
+
+
+# The keys a `table` block takes: what `_table_spec` and the renderer read.
+_TABLE_KEYS = frozenset(
+    {
+        "engine",
+        "index_granularity",
+        "indexes",
+        "name",
+        "order_by",
+        "partition_by",
+        "partition_column",
+        "partition_granularity",
+        "projection_order_by",
+        "reader_grant",
+        "ttl_columns",
+        "ttl_days",
+    }
+)
 
 
 def _table_spec(
@@ -559,35 +580,45 @@ class TableDDL:
         return body
 
     def column_def(self, column: Column) -> str:
-        """One column's definition: name, type, default, comment and codec.
+        """Return one column's definition: name, type, default, comment and codec.
+
+        Args:
+            column: The column, as the loader read it.
+
+        Returns:
+            The clause that goes inside CREATE TABLE.
 
         Raises:
-            SchemaError: A computed column has no expression, an alias has a
-                codec, or the expr names an unknown directive.
+            SchemaError: A column is both materialized and alias, a computed column has
+                no expression, an alias has a codec, or the expr names an unknown directive.
         """
         resolved = self._registry.resolve(column)
         parts = [quote_ident(column.name, what="column name"), resolved.ch_type]
         codec = resolved.codec
 
         alias = "alias" in column.attribute
+        materialized = "materialized" in column.attribute
+        if alias and materialized:
+            raise SchemaError(f"column {column.name!r}: set 'materialized' or 'alias', not both")
         if alias and column.codec:
             raise SchemaError(
                 f"column {column.name!r}: an alias stores nothing, so it takes no codec"
             )
-        if not column.default and (alias or "materialized" in column.attribute):
-            raise SchemaError(
-                f"column {column.name!r}: a materialized or alias column needs its expression, "
-                "in 'default' or a table column's 'materialized'"
-            )
-
-        if column.default:
-            if "materialized" in column.attribute:
-                parts.append(f"MATERIALIZED {column.default}")
-            elif alias:
-                parts.append(f"ALIAS {column.default}")
-                codec = None
-            else:
-                parts.append(f"DEFAULT {column.default}")
+        # YAML reads an unquoted 0 or false as a value, and either is an expression.
+        expression = "" if column.default is None else str(column.default)
+        if not expression.strip():
+            if alias or materialized:
+                raise SchemaError(
+                    f"column {column.name!r}: a materialized or alias column needs its "
+                    "expression, in 'default' or a table column's 'materialized'"
+                )
+        elif materialized:
+            parts.append(f"MATERIALIZED {expression}")
+        elif alias:
+            parts.append(f"ALIAS {expression}")
+            codec = None
+        else:
+            parts.append(f"DEFAULT {expression}")
 
         # An unknown directive renders fine and the loader silently leaves the column NULL.
         directive = leading_directive(column.expr) if column.expr else None
@@ -858,6 +889,7 @@ class Renderer:
         block = entry.get("table") or {}
         if "name" not in block:
             raise SchemaError(f"{obj.id}: {path} does not name its table")
+        reject_unread_keys(block, _TABLE_KEYS, what=f"the table block in {path}")
         spec = _table_spec(
             block,
             database=database,

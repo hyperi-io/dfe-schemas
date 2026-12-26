@@ -236,7 +236,7 @@ Each field's type and default:
 
 `synthetic`: Synthetic data hints (see [Synthetic data hints](#synthetic-data-hints)). The schema loader and DDL generation ignore it.
 
-A column definition in a dfe-schemas file takes no `index`: the loader rejects one, and `use_case` picks the index. An entry in a derived schema's `select` can set `index` to another use case (`exact_match`, `range`) or to `none`. An `index` on a source's column in dfe-engine is a different thing: the index TYPE and GRANULARITY as ClickHouse takes them, and it wins over `use_case`.
+A column definition in a dfe-schemas file takes these keys and no others: the loader rejects any other, `index` included, and `use_case` picks the index. An entry in a derived schema's `select` can set `index` to another use case (`exact_match`, `range`) or to `none`. An `index` on a source's column in dfe-engine is a different thing: the index TYPE and GRANULARITY as ClickHouse takes them, and it wins over `use_case`.
 
 ### Synthetic data hints
 
@@ -799,7 +799,7 @@ The manifest tables under `tables/` are rendered by `dfe_schemas/render.py`, and
 The generated table comment holds machine-readable tags:
 
 ```sql
-COMMENT '@profile: timeseries | @profile_version: 1.0.0 | @windows_audit_version: 2'
+COMMENT '@profile: timeseries | @profile_version: 1.0.4 | @windows_audit_version: 2'
 ```
 
 The tags are `@profile`, `@profile_version` and `@<table>_version` (from `schema_version`), each present when its field is set. A manifest table rendered from a header has `@profile` and `@profile_version` and no version tag. Migration tooling reads a table's schema version and profile from them at runtime.

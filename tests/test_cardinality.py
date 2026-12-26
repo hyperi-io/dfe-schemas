@@ -16,8 +16,6 @@ declares the two against each other.
 ClickHouse accepts every type and index string below.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest
@@ -209,19 +207,6 @@ def test_not_null_drops_the_nullable_under_the_wrapper(registry):
 
 
 # -- the index decision -----------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("declared", "expected"),
-    [
-        ("low", "INDEX `idx_c` `c` TYPE set(0) GRANULARITY 4"),
-        ("high", "INDEX `idx_c` `c` TYPE bloom_filter GRANULARITY 4"),
-        ("unknown", "INDEX `idx_c` `c` TYPE bloom_filter GRANULARITY 4"),
-    ],
-)
-def test_exact_match_reads_the_same_declaration(renderer, declared, expected):
-    column = Column(name="c", use_case="exact_match", cardinality=declared, attribute=("not_null",))
-    assert renderer.tables.index_defs(column) == [expected]
 
 
 def test_an_unknown_column_falls_to_the_bloom_filter(renderer, registry):

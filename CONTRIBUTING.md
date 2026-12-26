@@ -20,12 +20,7 @@ package version - see [docs/meta-schema.md](docs/meta-schema.md).
 
 ### What this is
 
-The schema and DDL source of truth for the DFE suite - every table, view, TTL,
-ClickHouse role, grant and Kafka bootstrap topic, plus the renderer. It ships as
-the PyPI package `dfe-schemas`. dfe-engine reads the trees out of the installed
-wheel unless `DFE_ENGINE_SCHEMAS_DIR` points elsewhere. This repo writes
-nothing to a database: it supplies definitions and dfe-engine applies them. The
-platform probe reads system tables through a client the caller passes.
+The schema and DDL source of truth for the DFE suite - every table, view, TTL, ClickHouse role, grant and Kafka bootstrap topic, plus the renderer. It ships as the PyPI package `dfe-schemas`. dfe-engine reads the trees out of the installed wheel unless `DFE_ENGINE_SCHEMAS_DIR` points elsewhere. This repo writes nothing to a database: it supplies definitions and dfe-engine applies them. The platform probe reads system tables through a client the caller passes.
 
 ### Where things live
 
@@ -42,7 +37,7 @@ platform probe reads system tables through a client the caller passes.
 | `registries/` | The allow-lists dfe-engine validates against, and the DDL catalogue every table renders from |
 | `docs/architecture.md` | The parts, how they fit, and why it is built this way |
 
-The package modules, by the part on [docs/architecture.md](docs/architecture.md) they belong to. Manifest is `manifest.py`. Renderer is `render.py`, `clickhouse.py`, `variants.py` and `ddl_catalogue.py`. Definitions are read by `loader.py`, `compat.py`, `topics.py`, `usage.py` and `deploy_defaults.py`.
+The package modules, by the part on [docs/architecture.md](docs/architecture.md) they belong to. Manifest is `manifest.py`. Renderer is `render.py`, `clickhouse.py`, `variants.py`, `ddl_catalogue.py`, `deploy_defaults.py` and `_directives.py`. Definitions are read by `loader.py`, `compat.py`, `topics.py` and `usage.py`.
 
 | Module | What it owns |
 |--------|--------------|
@@ -105,17 +100,11 @@ Every rendered statement can run twice. An edit reaches a view, a role, a settin
 
 ### Where this sits
 
-The edges below are the ones `dfe-infra/suite.yaml` declares
-(`dfe-stack suite --producer dfe-schemas`). Nothing in the suite feeds this repo:
-it declares no inbound edges and the package has one runtime dependency,
-`ruamel.yaml`.
+The edges below are the ones `dfe-infra/suite.yaml` declares (`dfe-stack suite --producer dfe-schemas`). Nothing in the suite feeds this repo: it declares no inbound edges and the package has one runtime dependency, `ruamel.yaml`.
 
 | Repo | Kind | Mechanism, outbound |
 |------|------|---------------------|
 | dfe-engine | `python-dep`, potential | Declares `dfe-schemas` by range in `pyproject.toml`, below 1. The only applier |
 | dfe-infra | `version-pin`, lockstep | `versions.yaml` records this wheel's version, tagged with the stack release |
 
-dfe-deploy pins no dfe-schemas version: the wheel rides inside the engine image.
-`make validate` needing dfe-engine is deliberately not an edge: that cycle is
-why `dfe_schemas/loader.py` exists. dfe-loader reads the deployed ClickHouse
-schema from `system.columns`, never this YAML.
+dfe-deploy pins no dfe-schemas version: the wheel rides inside the engine image. `make validate` needing dfe-engine is deliberately not an edge: that cycle is why `dfe_schemas/loader.py` exists. dfe-loader reads the deployed ClickHouse schema from `system.columns`, never this YAML.

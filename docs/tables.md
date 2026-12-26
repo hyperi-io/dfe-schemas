@@ -37,7 +37,7 @@ versions:
         codec: "Delta(4), ZSTD(1)"
 ```
 
-The `table` block takes these keys:
+The `table` block takes these keys, and any other is rejected:
 
 `name`: The table name. Required: the renderer rejects a file that doesn't name its table.
 
@@ -73,7 +73,7 @@ An ORDER BY built from bare columns is expressed on the columns instead: give ea
 
 ## Column keys
 
-Each entry under `columns` takes these keys:
+Each entry under `columns` takes these keys, and any other is rejected:
 
 `name`: Column name, verbatim.
 

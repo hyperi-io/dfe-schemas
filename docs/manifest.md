@@ -137,7 +137,7 @@ A database is addressed by key rather than by name because a deployment can rena
 
 ## Object keys
 
-Each entry under `objects` takes these keys:
+Each entry under `objects` takes these keys, and any other is rejected:
 
 `id`: Unique across the manifest. Two definitions claiming one name means whichever applies second wins, so this is checked.
 

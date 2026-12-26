@@ -14,8 +14,6 @@ cluster and succeeds on every re-run afterwards, which is the worst shape a
 bootstrap can have -- it only breaks for the customer standing one up.
 """
 
-from __future__ import annotations
-
 import shutil
 
 import pytest
@@ -110,8 +108,22 @@ def test_the_manifest_names_every_table_definition(manifest):
         path.relative_to(ROOT).with_suffix("").as_posix()
         for path in (ROOT / "tables").rglob("*.yaml")
     }
-    named = {obj.defines for obj in manifest.objects if obj.defines}
+    named = {obj.defines for obj in manifest.by_kind("table") if obj.defines}
     assert shipped == {name for name in named if name.startswith("tables/")}
+
+
+def test_only_the_query_log_archive_is_optional(manifest):
+    """A server with query logging off skips these two, and no other object may be skipped."""
+    assert {obj.id for obj in manifest.objects if obj.optional} == {
+        "data.query_log_archive",
+        "data.query_log_archive_mv",
+    }
+
+
+def test_a_manifest_key_nothing_reads_is_refused_by_name(tmp_path):
+    body = _MINIMAL.replace("additive: true", "additive: true\n    optonal: true", 1)
+    with pytest.raises(ManifestError, match="'optonal', which nothing reads"):
+        load_manifest(root=_write(tmp_path, body))
 
 
 def test_a_forward_dependency_is_refused(tmp_path):

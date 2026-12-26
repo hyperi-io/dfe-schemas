@@ -24,8 +24,6 @@ So this asserts the names rather than the rendering: a tokenizer is only ever
 read by the server, and the server is the thing that refuses it.
 """
 
-from __future__ import annotations
-
 import re
 from pathlib import Path
 
@@ -68,8 +66,8 @@ RETIRED = {
     "no_op": "array",
 }
 
-# `tokenizer = 'name'` or `tokenizer=name`, with or without an argument list.
-_TOKENIZER = re.compile(r"tokenizer\s*=\s*'?(?P<name>\w+)'?")
+# `tokenizer = 'name'`, `"name"` or bare, with or without an argument list.
+_TOKENIZER = re.compile(r"""tokenizer\s*=\s*['"]?(?P<name>[^'"\s(),]+)""")
 
 
 def _declarations() -> list[tuple[Path, int, str]]:
@@ -77,6 +75,8 @@ def _declarations() -> list[tuple[Path, int, str]]:
     found: list[tuple[Path, int, str]] = []
     for path in schema_yaml(ROOT):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if line.lstrip().startswith("#"):
+                continue
             for match in _TOKENIZER.finditer(line):
                 found.append((path, number, match.group("name")))
     return found

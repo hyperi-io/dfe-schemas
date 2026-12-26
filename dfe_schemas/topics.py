@@ -66,7 +66,7 @@ class TopicSpec:
         )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class TopicPolicy:
     """The declared naming rule, defaults and bootstrap set."""
 

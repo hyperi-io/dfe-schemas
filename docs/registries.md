@@ -10,7 +10,7 @@ The fixed lists dfe-engine validates and renders against live in `registries/`, 
 
 `field-maps/<standard>/_default.yaml` lists the default field map for each view standard: `cim`, `ecs`, `ocsf` and `sigma`. dfe-engine seeds its field-map store from it.
 
-The `sigma` block in the `cim`, `ecs` and `sigma` maps says how a Sigma rule's fields are renamed, so a hunt reads the names the source holds. OCSF has no such block, so a hunt from a Sigma rule on an OCSF source is rejected. The block is keyed by the rule's `product`, with `"*"` for the products not listed. An empty list keeps the rule's names, and a product with no entry is rejected.
+The `sigma` block in the `cim`, `ecs` and `sigma` maps says how a Sigma rule's fields are renamed, so a hunt reads the names the source holds. OCSF has no such block, so a hunt from a Sigma rule on an OCSF source is rejected. The block is keyed by the rule's `product`, with `"*"` for the products not listed. An empty list keeps the rule's names, and a product with no entry is rejected. A rule that names no product takes `"*"`, or is rejected where there is none.
 
 Steps apply in order. A step is one of two things:
 

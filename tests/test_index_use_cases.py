@@ -17,8 +17,6 @@ never fire. Both directions are pinned here.
 Every index string below was accepted by a live ClickHouse server.
 """
 
-from __future__ import annotations
-
 import pytest
 
 import dfe_schemas
@@ -81,6 +79,7 @@ _BLOOM = "INDEX `idx_c` `c` TYPE bloom_filter GRANULARITY 4"
         ("exact_match", "low", (), _BLOOM),
         ("exact_match", "high", ("not_null",), _BLOOM),
         ("exact_match", "unknown", (), _BLOOM),
+        ("exact_match", "unknown", ("not_null",), _BLOOM),
         ("dimension", "low", ("not_null",), _SET),
         ("dimension", "low", (), _BLOOM),
         ("dimension", "unknown", (), _BLOOM),
@@ -303,6 +302,19 @@ def test_the_ecs_meta_schema_indexes_nothing_and_keeps_its_mapping_comments():
         pytest.param(
             "- {name: _raw, ch_type: String, expr: '@source: raw'}", "expr", id="exact_type_expr"
         ),
+        pytest.param(
+            "- {name: _raw, ch_type: String, type: text}", "type", id="exact_type_primitive"
+        ),
+        pytest.param(
+            "- {name: _raw, ch_type: String, ch_override: Int64}",
+            "ch_override",
+            id="exact_type_override",
+        ),
+        pytest.param(
+            "- {name: _raw, ch_type: String, alias: x}", "alias", id="exact_type_alias_key"
+        ),
+        pytest.param("- {name: _raw, ch_type: String, defualt: x}", "defualt", id="exact_typo"),
+        pytest.param("- {name: _raw, type: text, cardinalty: low}", "cardinalty", id="typo"),
     ],
 )
 def test_a_column_key_nothing_reads_is_refused_by_name(tmp_path, column, refused):

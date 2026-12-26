@@ -22,6 +22,7 @@ and 1.2 does not, so two parsers over one tree is two answers.
 """
 
 import re
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,7 @@ __all__ = [
     "load_profile_exclude",
     "load_version_entry",
     "read_yaml",
+    "reject_unread_keys",
     "resolve",
 ]
 
@@ -62,6 +64,40 @@ INHERIT = "inherit"
 _HEADER_JSON_COLUMN = "_json"
 _HEADER_PROFILE = "timeseries"
 
+# The keys each column shape takes. `_field_type` and `synthetic` are dfe-engine's.
+_PRIMITIVE_COLUMN_KEYS = frozenset(
+    {
+        "_field_type",
+        "attribute",
+        "cardinality",
+        "ch_override",
+        "codec",
+        "comment",
+        "default",
+        "expr",
+        "max_dynamic_paths",
+        "name",
+        "order",
+        "synthetic",
+        "type",
+        "use_case",
+    }
+)
+_EXACT_COLUMN_KEYS = frozenset(
+    {
+        "cardinality",
+        "ch_type",
+        "codec",
+        "comment",
+        "default",
+        "lowcardinality",
+        "materialized",
+        "max_dynamic_paths",
+        "name",
+        "order",
+    }
+)
+
 
 class SchemaError(Exception):
     """A definition file is missing, unparseable or malformed."""
@@ -80,6 +116,27 @@ def read_yaml(path: Path) -> Any:
             return _yaml().load(handle)
     except Exception as exc:
         raise SchemaError(f"could not parse {path}: {exc}") from exc
+
+
+def reject_unread_keys(raw: Mapping[str, Any], read: Collection[str], *, what: str) -> None:
+    """Reject a mapping that sets a key nothing reads.
+
+    A misspelt key would otherwise leave its default in force with no error.
+
+    Args:
+        raw: The mapping as the file declares it.
+        read: Every key a reader takes from it.
+        what: The mapping's name in the error.
+
+    Raises:
+        SchemaError: *raw* sets a key outside *read*.
+    """
+    unread = [key for key in raw if key not in read]
+    if unread:
+        raise SchemaError(
+            f"{what} sets {', '.join(map(repr, unread))}, which nothing reads; "
+            f"it takes: {', '.join(sorted(read))}"
+        )
 
 
 def resolve(ref: str, *, root: Path | None = None, suffix: str = ".yaml") -> Path:
@@ -130,14 +187,14 @@ class Column:
     index: str | None = None
 
 
-def _attributes(raw: dict[str, Any]) -> tuple[str, ...]:
+def _attributes(raw: Mapping[str, Any]) -> tuple[str, ...]:
     declared = raw.get("attribute") or []
     if isinstance(declared, str):
         declared = [declared]
     return tuple(declared)
 
 
-def _cardinality(raw: dict[str, Any], *, lowcardinality: bool, source: Path, name: str) -> str:
+def _cardinality(raw: Mapping[str, Any], *, lowcardinality: bool, source: Path, name: str) -> str:
     """The column's declared cardinality, with the retired attribute folded in.
 
     A column that still says ``lowcardinality`` declares ``low``, so the
@@ -161,28 +218,13 @@ def _cardinality(raw: dict[str, Any], *, lowcardinality: bool, source: Path, nam
     return declared
 
 
-def _reject_index(raw: dict[str, Any], *, source: Path, name: str) -> None:
-    """Refuse an ``index`` key, which no loader reads."""
-    if "index" in raw:
-        raise SchemaError(
-            f"column {name!r} in {source} sets 'index', which nothing reads: "
-            "a schema column picks one with 'use_case', a table lists it under 'indexes'"
-        )
-
-
-def _exact_column(raw: dict[str, Any], source: Path, json_paths: int) -> Column:
-    """A ``tables/**`` column: an exact ClickHouse type, no primitive behind it."""
+def _exact_column(raw: Mapping[str, Any], source: Path, json_paths: int) -> Column:
+    """Read a ``tables/**`` column: an exact ClickHouse type, no primitive behind it."""
     name = raw.get("name")
     ch_type = raw.get("ch_type")
     if not name or not ch_type:
         raise SchemaError(f"column needs both 'name' and 'ch_type' in {source}: {raw!r}")
-    _reject_index(raw, source=source, name=name)
-    unread = [key for key in ("use_case", "attribute", "expr") if key in raw]
-    if unread:
-        raise SchemaError(
-            f"column {name!r} in {source} has an exact 'ch_type', so nothing reads "
-            f"{', '.join(map(repr, unread))}"
-        )
+    reject_unread_keys(raw, _EXACT_COLUMN_KEYS, what=f"column {name!r} in {source}")
 
     attribute: list[str] = []
     default = raw.get("default")
@@ -211,19 +253,13 @@ def _exact_column(raw: dict[str, Any], source: Path, json_paths: int) -> Column:
     )
 
 
-def _primitive_column(raw: dict[str, Any], source: Path) -> Column:
-    """A header, hunts or meta column: a DFE primitive the registry maps."""
+def _primitive_column(raw: Mapping[str, Any], source: Path) -> Column:
+    """Read a header, hunts or meta column: a DFE primitive the registry maps."""
     name = raw.get("name")
     primitive = raw.get("type")
     if not name or not primitive:
         raise SchemaError(f"column needs both 'name' and 'type' in {source}: {raw!r}")
-    _reject_index(raw, source=source, name=name)
-    unread = [key for key in ("materialized", "lowcardinality") if key in raw]
-    if unread:
-        raise SchemaError(
-            f"column {name!r} in {source} has a primitive 'type', so nothing reads "
-            f"{', '.join(map(repr, unread))}"
-        )
+    reject_unread_keys(raw, _PRIMITIVE_COLUMN_KEYS, what=f"column {name!r} in {source}")
     declared = _attributes(raw)
     return Column(
         name=name,

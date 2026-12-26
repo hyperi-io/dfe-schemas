@@ -223,6 +223,9 @@ def test_the_vector_index_returns_the_same_top_k_as_brute_force(clickhouse):
         "LIMIT 3{settings})"
     )
 
+    plan = clickhouse.run(f"EXPLAIN indexes = 1 {query.format(settings='')} FORMAT TSVRaw")
+    assert "idx_c" in plan, f"the vector index was not used:\n{plan}"
+
     indexed = clickhouse.scalar(query.format(settings=""))
     brute = clickhouse.scalar(query.format(settings=" SETTINGS use_skip_indexes = 0"))
 

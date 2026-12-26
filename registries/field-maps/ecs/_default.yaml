@@ -52,7 +52,10 @@ sigma:
         SYSCALL: auditd.log.SYSCALL
         exe: process.executable
         comm: process.name
+        uid: user.id
         euid: user.effective.id
+        cwd: process.working_directory
+        proctitle: auditd.log.proctitle
         # An EXECVE record's arguments are in process.args, every other record's here.
         a0: [auditd.log.a0, "process.args[0]"]
         a1: [auditd.log.a1, "process.args[1]"]

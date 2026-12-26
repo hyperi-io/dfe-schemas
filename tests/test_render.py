@@ -18,9 +18,10 @@ swap between Cloud and self-hosted would read as drift on every object, and the
 migration ledger would say the schema changed on a deploy that changed nothing.
 """
 
-import runpy
 import shutil
+import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -39,6 +40,7 @@ from dfe_schemas.render import (
 )
 
 ROOT = dfe_schemas.schemas_root()
+REPO = Path(__file__).resolve().parent.parent
 PLATFORMS = tuple(Platform)
 
 # The manifest tables that carry a JSON column; every other table carries none.
@@ -73,12 +75,37 @@ def test_every_object_renders_for_every_platform(rendered, manifest):
             assert obj.statements, f"{obj.id} rendered nothing"
 
 
-def test_the_render_script_finds_no_problem(monkeypatch):
-    script = ROOT / "scripts/render_manifest.py"
-    monkeypatch.setattr(sys, "argv", [str(script)])
-    with pytest.raises(SystemExit) as done:
-        runpy.run_path(str(script), run_name="__main__")
-    assert done.value.code == 0
+def _run_render_script(repo: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603
+        [sys.executable, str(repo / "scripts/render_manifest.py")],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=300,
+        check=False,
+    )
+
+
+def test_the_render_script_finds_no_problem():
+    done = _run_render_script(REPO)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_the_render_script_fails_on_a_name_rendered_twice(tmp_path):
+    """The script reads the tree beside it, so a broken copy of the manifest goes there."""
+    for tree in ("scripts", "registries", "common-header", "tables", "views", "roles", "topics"):
+        shutil.copytree(REPO / tree, tmp_path / tree)
+    for tree in ("hunts", "dlq", "dfe_schemas"):
+        shutil.copytree(REPO / tree, tmp_path / tree)
+    manifest = (REPO / "manifest.yaml").read_text(encoding="utf-8")
+    twice = "\n  - {id: db.data_again, kind: database, database: data, additive: true}\n"
+    (tmp_path / "manifest.yaml").write_text(manifest + twice, encoding="utf-8")
+
+    done = _run_render_script(tmp_path)
+
+    assert done.returncode == 1
+    assert "already rendered by db.data" in done.stdout
 
 
 @pytest.mark.parametrize("platform", PLATFORMS)
@@ -243,6 +270,27 @@ def test_the_checksum_moves_when_the_schema_does():
             False,
             id="engine_in_a_literal",
         ),
+        pytest.param(
+            "CREATE DATABASE d COMMENT ' ENGINE = Replicated(a)'",
+            "CREATE DATABASE d COMMENT ' ENGINE = Replicated(b)'",
+            False,
+            id="database_engine_in_a_literal",
+        ),
+        pytest.param(
+            f"COMMENT 'a, {WRITE_MARKS} = 0, b'",
+            "COMMENT 'a, b'",
+            False,
+            id="platform_setting_in_a_literal",
+        ),
+        pytest.param(
+            "SELECT `a ON CLUSTER b c`", "SELECT `a c`", False, id="clause_in_a_quoted_name"
+        ),
+        pytest.param(
+            "SELECT 1 /* runs ON CLUSTER a */",
+            "SELECT 1 /* runs ON CLUSTER b */",
+            False,
+            id="clause_in_a_comment",
+        ),
     ],
 )
 def test_the_checksum_drops_the_platform_words_outside_a_literal(one, two, same):
@@ -326,6 +374,8 @@ def test_an_alias_column_takes_no_codec_from_its_type(
         ("alias", "a", "ZSTD(1)", "takes no codec"),
         ("alias", None, None, "needs its expression"),
         ("materialized", None, None, "needs its expression"),
+        ("alias", "   ", None, "needs its expression"),
+        ("materialized", "", None, "needs its expression"),
     ],
 )
 def test_a_computed_column_clickhouse_would_reject_is_refused(
@@ -337,6 +387,50 @@ def test_a_computed_column_clickhouse_would_reject_is_refused(
 
     with pytest.raises(SchemaError, match=match):
         Renderer(manifest).tables.column_def(column)
+
+
+def test_a_column_cannot_be_both_materialized_and_alias(manifest):
+    column = Column(name="c", primitive="integer", attribute=("materialized", "alias"), default="a")
+
+    with pytest.raises(SchemaError, match="not both"):
+        Renderer(manifest).tables.column_def(column)
+
+
+@pytest.mark.parametrize(
+    ("attribute", "default", "clause"),
+    [
+        pytest.param((), 0, " DEFAULT 0", id="zero"),
+        pytest.param((), False, " DEFAULT False", id="false"),
+        pytest.param(("materialized",), 0, " MATERIALIZED 0", id="materialized_zero"),
+    ],
+)
+def test_an_unquoted_zero_is_an_expression(manifest, attribute, default, clause):
+    column = Column(name="c", primitive="integer", attribute=attribute, default=default)
+
+    assert clause in Renderer(manifest).tables.column_def(column)
+
+
+@pytest.mark.parametrize("key", ["ttl_day", "order_bye"])
+def test_a_table_block_key_nothing_reads_is_refused_by_name(tmp_path, key):
+    shutil.copytree(REPO / "registries", tmp_path / "registries")
+    (tmp_path / "tables").mkdir()
+    (tmp_path / "tables/t.yaml").write_text(
+        'current: "1.0.0"\nversions:\n  "1.0.0":\n'
+        f"    table: {{name: t, {key}: 7}}\n"
+        "    columns:\n      - {name: k, ch_type: UInt8, order: 0}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "manifest.yaml").write_text(
+        "manifest_version: 1\n"
+        "databases:\n  - {key: data, parameter: data_database}\n"
+        "objects:\n  - {id: data.t, kind: table, database: data, "
+        "defines: tables/t, additive: true}\n",
+        encoding="utf-8",
+    )
+    manifest = load_manifest(root=tmp_path)
+
+    with pytest.raises(SchemaError, match=f"'{key}', which nothing reads"):
+        Renderer(manifest).render(manifest.objects[0])
 
 
 @pytest.mark.parametrize(

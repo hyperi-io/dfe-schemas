@@ -3,6 +3,11 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.2.36](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.35...v0.2.36) (2026-12-26)
+
+### What's Changed
+* fix: say which events each Sigma log source means by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/165
+
 ## [0.2.35](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.34...v0.2.35) (2026-12-26)
 
 ### What's Changed

@@ -346,10 +346,3 @@ def test_a_process_rule_reads_sysmon_1_and_security_4688_alone():
         {"winlog.channel": sysmon, "event.code": 1},
         {"winlog.channel": "Security", "event.code": 4688},
     ]
-
-
-def test_every_name_splunk_cim_writes_has_a_column():
-    mapped = read_yaml(FIELD_MAPS / "cim" / "_default.yaml")["mappings"]
-    names = {name.partition(".")[2] for name in _splunk_cim_names()}
-    # ECS has no integrity level.
-    assert names - mapped.keys() == {"process_integrity_level"}

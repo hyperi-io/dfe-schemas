@@ -17,6 +17,8 @@ Steps apply in order. A step is one of two things:
 - The name of a mapping an installed pySigma package holds, such as `ecs_windows`.
 - A `fields` table, with an optional `category` or `service` that limits it to those rules. A target is a field name, `process.args[1]` for one item of a list (counted from 0), or a list of names. A rule matches when any name in the list does.
 
+The CIM map takes the dataset off the names `splunk_cim` writes, so `Processes.user` reads `user`. `splunk_cim` rejects a rule type it has no data model for.
+
 The ECS map's `auditd` step fits the records of Elastic's `auditd` integration, which the auditd parser in dfe-transform-elastic also writes. The `auditd_manager` integration joins an event's records into one, so rules that test a single record's `type` don't match its data.
 
 `catalogue-tags.yaml` lists the [catalogue](catalogue.md)'s folders, with the name and description the console shows. dfe-engine serves it at `GET /api/v1/sources/catalogue-tags`.

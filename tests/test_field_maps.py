@@ -245,24 +245,37 @@ def test_an_auditd_rename_lands_on_a_field_of_the_shipped_auditd_source():
     assert fields["uid"] == ["user.id", "auditd.log.uid"]
 
 
-def _splunk_cim_names() -> set[str]:
-    """Return every field name the installed `splunk_cim` mapping writes."""
+def _splunk_cim_names() -> dict[str, str]:
+    """Return each Sigma field `splunk_cim` renames and the name it writes, dataset first."""
     return {
-        name
+        field: target
         for item in splunk_cim_data_model().items
         if isinstance(item.transformation, FieldMappingTransformation)
-        for target in item.transformation.mapping.values()
-        for name in ([target] if isinstance(target, str) else target)
+        for field, targets in item.transformation.mapping.items()
+        for target in ([targets] if isinstance(targets, str) else targets)
     }
 
 
 @pytest.mark.parametrize("product", sorted(_PRODUCTS["cim"]))
 def test_a_cim_rule_reads_the_name_splunk_cim_puts_the_dataset_before(product):
     *_, pipeline, strip = read_yaml(FIELD_MAPS / "cim" / "_default.yaml")["sigma"][product]
-    datasets = {f"{name.partition('.')[0]}." for name in _splunk_cim_names()}
+    datasets = {f"{name.partition('.')[0]}." for name in _splunk_cim_names().values()}
 
     assert pipeline == "splunk_cim"
     assert strip == {"prefixes": dict.fromkeys(datasets, "")}
+
+
+def test_a_cim_name_reads_the_column_the_sigma_map_gives_its_field():
+    cim, sigma = (
+        read_yaml(FIELD_MAPS / name / "_default.yaml")["mappings"] for name in ("cim", "sigma")
+    )
+    named = {field: name.partition(".")[2] for field, name in _splunk_cim_names().items()}
+
+    # ECS has no integrity level, and its own transaction_id is another number.
+    assert set(named.values()) - cim.keys() == {"process_integrity_level", "transaction_id"}
+    differ = {f for f, n in named.items() if n in cim and f in sigma and cim[n] != sigma[f]}
+    # CIM keeps a URL's path apart, and puts host names and addresses alike under `src`.
+    assert differ == {"c-uri-stem", "src_ip"}
 
 
 # The event code and channel fields of each standard that binds Windows log sources.

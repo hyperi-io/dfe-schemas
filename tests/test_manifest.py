@@ -137,6 +137,12 @@ def test_a_database_that_would_land_in_the_wrong_place_is_refused(tmp_path, decl
         load_manifest(root=_write(tmp_path, body))
 
 
+def test_a_database_with_no_key_is_refused(tmp_path):
+    body = _MINIMAL.replace("objects:", "  - name: dfe_meta\nobjects:")
+    with pytest.raises(ManifestError, match="'dfe_meta' has no key"):
+        load_manifest(root=_write(tmp_path, body))
+
+
 def test_a_manifest_key_nothing_reads_is_refused_by_name(tmp_path):
     body = _MINIMAL.replace("additive: true", "additive: true\n    optonal: true", 1)
     with pytest.raises(ManifestError, match="'optonal', which nothing reads"):

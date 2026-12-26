@@ -96,9 +96,12 @@ def _step_faults(step: object) -> list[str]:
     if not isinstance(step, Mapping):
         return [f"step {step!r}"]
     faults = [f"key {key!r}" for key in step.keys() - {"fields", "prefixes", "category", "service"}]
-    if "prefixes" in step and "fields" not in step:
-        return faults if step["prefixes"] else [*faults, "no prefixes"]
-    for field, targets in (step.get("fields") or {"no fields": ""}).items():
+    if ("fields" in step) == ("prefixes" in step):
+        return [*faults, "takes one of fields and prefixes"]
+    if "prefixes" in step:
+        prefixes = step["prefixes"] or {"no prefixes": None}
+        return faults + [f"{k}: {v!r}" for k, v in prefixes.items() if not isinstance(v, str)]
+    for field, targets in (step["fields"] or {"no fields": ""}).items():
         names = targets if isinstance(targets, list) else [targets]
         faults += [f"{field}: {name!r}" for name in names or [""] if not _TARGET.fullmatch(name)]
     return faults
@@ -124,6 +127,8 @@ def test_a_sigma_block_names_its_products_and_well_formed_steps(standard: str):
         {"service": "auditd"},
         {"fields": {}},
         {"prefixes": {}},
+        {"prefixes": {"DNS.": None}},
+        {"fields": {"a0": "process.args"}, "prefixes": {}},
         {"fields": {"a0": []}},
         {"fields": {"a0": "process.args[x]"}},
         {"fields": {"a0": "process.args"}, "servise": "auditd"},
@@ -138,11 +143,13 @@ def _ecs_steps(product: str) -> list[Mapping]:
     return [step for step in steps if isinstance(step, Mapping)]
 
 
-def test_an_endpoint_rename_lands_on_an_ecs_column():
-    columns = _columns(VOCABULARY)
+def test_an_endpoint_rename_lands_on_the_column_the_sigma_map_names():
+    mapped = read_yaml(FIELD_MAPS / "sigma" / "_default.yaml")["mappings"]
+    # The sigma map has no default for these two.
+    mapped |= {"CommandLine": "process_command_line", "User": "user_name"}
     for product in ("linux", "macos"):
-        targets = _ecs_steps(product)[0]["fields"].values()
-        assert not {name for name in targets if name.replace(".", "_") not in columns}
+        fields = _ecs_steps(product)[0]["fields"]
+        assert {f: t.replace(".", "_") for f, t in fields.items()} == {f: mapped[f] for f in fields}
 
 
 # The transform writes these with the rest of the record, and the schema gives them no column.
@@ -192,3 +199,10 @@ def test_a_cim_rule_reads_the_name_splunk_cim_puts_the_dataset_before(product):
 
     assert pipeline == "splunk_cim"
     assert strip == {"prefixes": dict.fromkeys(datasets, "")}
+
+
+def test_every_name_splunk_cim_writes_has_a_column():
+    mapped = read_yaml(FIELD_MAPS / "cim" / "_default.yaml")["mappings"]
+    names = {name.partition(".")[2] for name in _splunk_cim_names()}
+    # ECS has no integrity level.
+    assert names - mapped.keys() == {"process_integrity_level"}

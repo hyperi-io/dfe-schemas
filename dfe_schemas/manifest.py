@@ -115,8 +115,10 @@ class Manifest:
 
 
 def _database(raw: Mapping[str, Any]) -> DatabaseDecl:
+    if "key" not in raw:
+        raise ManifestError(f"database {raw.get('name')!r} has no key")
     try:
-        reject_unread_keys(raw, _DATABASE_KEYS, what=f"database {raw.get('key')!r}")
+        reject_unread_keys(raw, _DATABASE_KEYS, what=f"database {raw['key']!r}")
     except SchemaError as exc:
         raise ManifestError(str(exc)) from exc
     declared = DatabaseDecl(

@@ -59,7 +59,7 @@ flowchart LR
   accDescr: Inside dfe-schemas the renderer reads the manifest and the definitions it names. It hands checksummed statements to dfe-engine, which creates the ClickHouse objects and the Kafka bootstrap topics. dfe-loader reads the deployed columns from ClickHouse at runtime.
   subgraph pkg["dfe-schemas"]
     direction LR
-    manifest[["<b>Manifest</b><br/><span>names the core objects, in order</span>"]]
+    manifest[["<b>Manifest</b><br/><span>the core objects, in order</span>"]]
     defs[["<b>Definitions</b><br/><span>the YAML and SQL trees</span>"]]
     renderer[["<b>Renderer</b><br/><span>checksummed statements</span>"]]
     manifest --> renderer

@@ -8,7 +8,15 @@ The fixed lists dfe-engine validates and renders against live in `registries/`, 
 
 `ddl.yaml` is the DDL catalogue: table defaults (index granularity, partition column and functions) and the index each use case renders. The renderer reads it.
 
-`field-maps/<standard>/_default.yaml` lists the default field map for each view standard: `cim`, `ecs`, `ocsf` and `sigma`. dfe-engine seeds its field-map store from it.
+`field-maps/<standard>/_default.yaml` lists the default field map for each view standard: `cim`, `ecs`, `ocsf` and `sigma`. dfe-engine seeds its field-map store from it. [The `sigma` block](#sigma-field-names) says how a Sigma rule's fields are renamed.
+
+`catalogue-tags.yaml` lists the [catalogue](catalogue.md)'s folders, with the name and description the console shows. dfe-engine serves it at `GET /api/v1/sources/catalogue-tags`.
+
+`elastic-variants.yaml` lists every variant dfe-transform-elastic registers, with the intakes each accepts. `tests/test_catalogue.py` checks the catalogue's elastic entries against it.
+
+`make validate` checks every `engines.yaml` entry and loads `types.yaml` through dfe-engine's registry. `make test` checks the rest.
+
+## Sigma field names
 
 The `sigma` block in the `cim`, `ecs` and `sigma` maps says how a Sigma rule's fields are renamed, so a hunt reads the names the source holds. OCSF has no such block, so a hunt from a Sigma rule on an OCSF source is rejected. The block is keyed by the rule's `product`, with `"*"` for the products not listed. An empty list keeps the rule's names, and a product with no entry is rejected. A rule that names no product takes `"*"`, or is rejected where there is none.
 
@@ -22,10 +30,6 @@ The CIM map takes the dataset off the names `splunk_cim` writes, so `Processes.u
 
 The ECS map's `auditd` step fits the records of Elastic's `auditd` integration, which the auditd parser in dfe-transform-elastic also writes. The `auditd_manager` integration joins an event's records into one, so rules that test a single record's `type` don't match its data.
 
-`catalogue-tags.yaml` lists the [catalogue](catalogue.md)'s folders, with the name and description the console shows. dfe-engine serves it at `GET /api/v1/sources/catalogue-tags`.
-
-`elastic-variants.yaml` lists every variant dfe-transform-elastic registers, with the intakes each accepts. `tests/test_catalogue.py` checks the catalogue's elastic entries against it.
-
-`make validate` checks every `engines.yaml` entry and loads `types.yaml` through dfe-engine's registry. `make test` checks the rest.
+## Index entries in `ddl.yaml`
 
 An entry in `ddl.yaml` renders as `INDEX <name> <expression> TYPE <type> GRANULARITY <n>`. `expression` defaults to `{col}`, the backticked column, `suffix` is appended to the index name for a use case that needs two indexes, and `{dims}` in `type` is the use case's argument, as in `similarity_search(768)`. `indexes` is a list, or `by_cardinality` with a list each for `low`, `high` and `unknown`. An entry's `when_nullable` gives the type and granularity for a Nullable column, because `set(0)` prunes nothing on a Nullable column.

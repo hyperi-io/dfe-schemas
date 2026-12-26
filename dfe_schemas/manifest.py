@@ -20,12 +20,13 @@ something half-right:
   succeeds on every re-run, which is the worst shape a bootstrap can have
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
 from dfe_schemas import schemas_root
-from dfe_schemas.loader import SchemaError, read_yaml
+from dfe_schemas.loader import SchemaError, read_yaml, reject_unread_keys
 
 __all__ = [
     "KINDS",
@@ -63,7 +64,7 @@ class DatabaseDecl:
     name: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ManifestObject:
     """One object: what it is, where it lands and what it needs first."""
 
@@ -78,6 +79,10 @@ class ManifestObject:
     compose: str | None = None
     optional: bool = False
     depends_on: tuple[str, ...] = ()
+
+
+_DATABASE_KEYS = frozenset(declared.name for declared in fields(DatabaseDecl))
+_OBJECT_KEYS = frozenset(declared.name for declared in fields(ManifestObject))
 
 
 @dataclass(frozen=True)
@@ -111,10 +116,28 @@ class Manifest:
         return tuple(obj for obj in self.objects if obj.kind == kind)
 
 
-def _object(raw: dict[str, Any], index: int) -> ManifestObject:
+def _database(raw: Mapping[str, Any]) -> DatabaseDecl:
+    try:
+        reject_unread_keys(raw, _DATABASE_KEYS, what=f"database {raw.get('key')!r}")
+    except SchemaError as exc:
+        raise ManifestError(str(exc)) from exc
+    declared = DatabaseDecl(
+        key=str(raw["key"]), parameter=raw.get("parameter"), name=raw.get("name")
+    )
+    # With neither, the key's objects would land in the data database.
+    if bool(declared.parameter) == bool(declared.name):
+        raise ManifestError(f"database {declared.key!r} takes one of 'parameter' and 'name'")
+    return declared
+
+
+def _object(raw: Mapping[str, Any], index: int) -> ManifestObject:
     missing = [field for field in ("id", "kind", "additive") if field not in raw]
     if missing:
         raise ManifestError(f"object {index} is missing {', '.join(missing)}")
+    try:
+        reject_unread_keys(raw, _OBJECT_KEYS, what=f"object {raw['id']!r}")
+    except SchemaError as exc:
+        raise ManifestError(str(exc)) from exc
     return ManifestObject(
         id=str(raw["id"]),
         kind=str(raw["kind"]),
@@ -188,12 +211,7 @@ def load_manifest(*, root: Path | None = None) -> Manifest:
             f"manifest_version {version!r} is not supported; this package reads {SUPPORTED_VERSION}"
         )
 
-    databases = tuple(
-        DatabaseDecl(
-            key=str(entry["key"]), parameter=entry.get("parameter"), name=entry.get("name")
-        )
-        for entry in data.get("databases") or ()
-    )
+    databases = tuple(_database(raw) for raw in data.get("databases") or ())
     objects = tuple(_object(raw, index) for index, raw in enumerate(data.get("objects") or ()))
     if not objects:
         raise ManifestError("the apply manifest declares no objects")

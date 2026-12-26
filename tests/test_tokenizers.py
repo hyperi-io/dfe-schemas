@@ -24,8 +24,6 @@ So this asserts the names rather than the rendering: a tokenizer is only ever
 read by the server, and the server is the thing that refuses it.
 """
 
-from __future__ import annotations
-
 import re
 from pathlib import Path
 
@@ -68,8 +66,30 @@ RETIRED = {
     "no_op": "array",
 }
 
-# `tokenizer = 'name'` or `tokenizer=name`, with or without an argument list.
-_TOKENIZER = re.compile(r"tokenizer\s*=\s*'?(?P<name>\w+)'?")
+# `tokenizer = 'name'`, `"name"` or bare, with or without an argument list.
+_TOKENIZER = re.compile(r"""tokenizer\s*=\s*['"]?(?P<name>[^'"\s(),]+)""")
+
+
+# A YAML comment opens at the start of a line or after a space.
+_COMMENT = re.compile(r"(^|\s)#.*$")
+
+
+def _names(line: str) -> list[str]:
+    """Return the tokenizers a line declares, its comment left out."""
+    return [match.group("name") for match in _TOKENIZER.finditer(_COMMENT.sub("", line))]
+
+
+@pytest.mark.parametrize(
+    ("line", "names"),
+    [
+        pytest.param("type: text(tokenizer = ngrams(3))", ["ngrams"], id="declared"),
+        pytest.param('type: text(tokenizer="default")', ["default"], id="quoted"),
+        pytest.param("type: text  # tokenizer=splitByNonAlpha/keyword", [], id="trailing"),
+        pytest.param("# tokenizer = default", [], id="whole_line"),
+    ],
+)
+def test_a_tokenizer_named_in_a_comment_is_not_declared(line, names):
+    assert _names(line) == names
 
 
 def _declarations() -> list[tuple[Path, int, str]]:
@@ -77,8 +97,7 @@ def _declarations() -> list[tuple[Path, int, str]]:
     found: list[tuple[Path, int, str]] = []
     for path in schema_yaml(ROOT):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            for match in _TOKENIZER.finditer(line):
-                found.append((path, number, match.group("name")))
+            found.extend((path, number, name) for name in _names(line))
     return found
 
 

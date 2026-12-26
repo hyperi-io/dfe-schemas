@@ -26,7 +26,7 @@ from typing import Any
 from ruamel.yaml import YAML, YAMLError
 
 # Directories that contain column-bearing schema YAML.
-SCHEMA_DIRS = ("common-header", "meta", "hunts", "additional")
+SCHEMA_DIRS = ("common-header", "meta", "hunts", "additional", "dlq")
 
 # Not in SCHEMA_DIRS: a derived schema declares `select`, not `columns`, so it
 # validates by resolving against its base rather than through load_columns.
@@ -131,10 +131,19 @@ def main() -> int:
         return 2
 
     registry = TypeRegistry.from_file(registries / "types.yaml")
-    errors: list[str] = [
-        f"{REGISTRIES_DIR}/engines.yaml: {err}"
-        for err in _engine_registry_errors(path=registries / "engines.yaml")
-    ]
+    errors: list[str] = []
+    check_arguments = None
+    engines_path = registries / "engines.yaml"
+    try:
+        errors.extend(
+            f"{REGISTRIES_DIR}/engines.yaml: {err}"
+            for err in _engine_registry_errors(path=engines_path)
+        )
+        # The engine saves a source only when its engine follows the variant's argument rule.
+        check_arguments = EngineRegistry.from_file(engines_path).validate_arguments
+    except Exception as exc:
+        errors.append(f"{REGISTRIES_DIR}/engines.yaml: {exc}")
+
     files: list[Path] = []
     for sub in SCHEMA_DIRS:
         files.extend(sorted((repo_root / sub).rglob("*.yaml")))
@@ -148,8 +157,6 @@ def main() -> int:
             continue
         errors.extend(f"{rel}: {err}" for err in SchemaLoader.validate_columns(columns, registry))
 
-    # The engine saves a source only when its engine follows the variant's argument rule.
-    check_arguments = EngineRegistry.from_file(registries / "engines.yaml").validate_arguments
     source_files = sorted((repo_root / SOURCES_DIR).rglob("*.yaml"))
     checked_sources = 0
     for path in source_files:
@@ -157,7 +164,7 @@ def main() -> int:
         try:
             doc = _read_yaml(path) or {}
             source = Source.model_validate({**doc, "source": SOURCE_NAME_PLACEHOLDER})
-            if source.schema_config.engine:
+            if check_arguments and source.schema_config.engine:
                 check_arguments(source.schema_config.engine)
             checked_sources += 1
         except Exception as exc:

@@ -18,10 +18,9 @@ import json
 import re
 
 import pytest
-from ruamel.yaml import YAML
 
 import dfe_schemas
-from dfe_schemas.loader import SchemaError
+from dfe_schemas.loader import SchemaError, read_yaml
 from dfe_schemas.topics import load_topic_policy
 
 ROOT = dfe_schemas.schemas_root()
@@ -32,15 +31,23 @@ _SIZE = {"max.message.bytes": "16777216"}
 _DLQ = (1, 3, {**_SIZE, "retention.ms": "604800000"})
 _LAND = (12, 3, {**_SIZE, "retention.ms": "86400000"})
 _LAND_TIERED = (12, 3, {**_LAND[2], "remote.storage.enable": "true"})
+# Each published version: the digest of its entry, then the landing and DLQ topics it renders.
 PUBLISHED = {
-    "1.0.0": (_LAND, _DLQ),
-    "1.1.0": (_LAND_TIERED, _DLQ),
-    "1.1.1": (_LAND_TIERED, _DLQ),
-}
-ENTRY_DIGESTS = {
-    "1.0.0": "e6b28b6b455b61e0aaf91ed4d252591d4a0f4c00811b3701511344e9a7291db0",
-    "1.1.0": "19bfe7b7dfcc3c94258b3f439f7ebc739599afae88c35acdccaf2f056053b263",
-    "1.1.1": "007b2df588106f9d1f3ca497157a0aaa14a1246e1baf1e34bcc87349d5d4bf64",
+    "1.0.0": (
+        "e6b28b6b455b61e0aaf91ed4d252591d4a0f4c00811b3701511344e9a7291db0",
+        _LAND,
+        _DLQ,
+    ),
+    "1.1.0": (
+        "19bfe7b7dfcc3c94258b3f439f7ebc739599afae88c35acdccaf2f056053b263",
+        _LAND_TIERED,
+        _DLQ,
+    ),
+    "1.1.1": (
+        "007b2df588106f9d1f3ca497157a0aaa14a1246e1baf1e34bcc87349d5d4bf64",
+        _LAND_TIERED,
+        _DLQ,
+    ),
 }
 
 
@@ -51,12 +58,12 @@ def policy():
 
 def test_no_published_entry_changes_or_leaves_the_file():
     """A consumer pins an entry by version, so a change goes in a new one."""
-    entries = YAML(typ="safe").load(KAFKA)["versions"]
+    entries = read_yaml(ROOT / "topics" / "kafka.yaml")["versions"]
     digests = {
         version: hashlib.sha256(json.dumps(entry, sort_keys=True).encode("utf-8")).hexdigest()
         for version, entry in entries.items()
     }
-    assert digests == ENTRY_DIGESTS
+    assert digests == {version: digest for version, (digest, _, _) in PUBLISHED.items()}
 
 
 @pytest.mark.parametrize("version", PUBLISHED)
@@ -79,11 +86,21 @@ def test_a_published_entry_renders_what_it_was_published_with(tmp_path, version)
         *((f"dfe_{app}_dlq", "dlq") for app in DLQS),
     ]
 
-    landing, dlq = PUBLISHED[version]
+    _, landing, dlq = PUBLISHED[version]
     assert {s.name: (s.partitions, s.replication_factor, s.config) for s in specs} == {
         "main_land": landing,
         **{f"dfe_{app}_dlq": dlq for app in DLQS},
     }
+
+
+@pytest.mark.parametrize(
+    ("brokers", "replicas"), [pytest.param(0, 1, id="unknown"), pytest.param(2, 2, id="two")]
+)
+def test_an_untiered_small_cluster_gets_no_tiering_and_fewer_replicas(policy, brokers, replicas):
+    specs = policy.bootstrap_specs(broker_count=brokers, kafka_tiered_storage=False)
+
+    assert {spec.replication_factor for spec in specs} == {replicas}
+    assert not [spec.name for spec in specs if "remote.storage.enable" in spec.config]
 
 
 def test_an_unknown_topic_is_an_error(policy):

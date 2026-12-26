@@ -37,7 +37,7 @@ versions:
         codec: "Delta(4), ZSTD(1)"
 ```
 
-The `table` block takes these keys:
+The `table` block takes these keys, and any other is rejected:
 
 `name`: The table name. Required: the renderer rejects a file that doesn't name its table.
 
@@ -73,7 +73,7 @@ An ORDER BY built from bare columns is expressed on the columns instead: give ea
 
 ## Column keys
 
-Each entry under `columns` takes these keys:
+Each entry under `columns` takes these keys, and any other is rejected:
 
 `name`: Column name, verbatim.
 
@@ -99,7 +99,7 @@ Nested inside a type, `LowCardinality` is part of it and stays in `ch_type` (`Ma
 
 ## Materialised views
 
-`materialized_view` declares a view with no columns to reconcile, just a SELECT. `to` names the target table, and `{db}` in `select` is substituted at apply time.
+`materialized_view` declares a view with no columns to reconcile, just a SELECT. `to` names the target table, and `{db}` in `select` is substituted at apply time. An entry takes `name`, `to`, `select` and `refresh`, and any other key is rejected.
 
 `refresh` makes it a refreshable view, `EVERY` or `AFTER` a count and a unit, with an optional `OFFSET`. It always renders `APPEND`, and inside the Replicated database each scheduled refresh runs on one replica. A file holding several views lists them under `materialized_views`, and each manifest object picks one by `key`:
 

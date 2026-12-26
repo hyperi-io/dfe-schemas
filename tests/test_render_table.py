@@ -12,8 +12,6 @@ dfe-engine's source tables render through it. The golden below is the whole
 statement, so a change to any clause shows as a diff on its own.
 """
 
-from __future__ import annotations
-
 from dataclasses import replace
 from typing import Any
 

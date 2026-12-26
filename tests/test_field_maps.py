@@ -15,9 +15,13 @@ creates fine and silently matches nothing, which is why the Sigma map has to nam
 ``process_executable`` for ``Image`` rather than the basename in ``process_name``.
 """
 
+import re
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+from sigma.pipelines.splunk import splunk_cim_data_model
+from sigma.processing.transformations import FieldMappingTransformation
 
 import dfe_schemas
 from dfe_schemas.loader import compose, load_columns, load_profile, read_yaml
@@ -86,3 +90,122 @@ def test_a_sigma_field_lands_on_the_column_pysigma_names_not_a_neighbour(field, 
     """A neighbouring column exists, so the column check above cannot catch these."""
     doc = read_yaml(FIELD_MAPS / "sigma" / "_default.yaml")
     assert doc["mappings"][field] == column
+
+
+# A target is a dotted name, with a position when it names one item of a list.
+_TARGET = re.compile(r"@?[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*(?:\[\d+\])?")
+
+# The products SigmaHQ's core rules name, bar the cloud services.
+_PRODUCTS = {
+    "cim": {"windows", "*"},
+    "ecs": {"windows", "linux", "macos", "kubernetes", "zeek"},
+    "ocsf": set(),
+    "sigma": {"*"},
+}
+
+
+def _step_faults(step: object) -> list[str]:
+    if isinstance(step, str):
+        return [] if re.fullmatch(r"[a-z][a-z0-9_]*", step) else [f"mapping name {step!r}"]
+    if not isinstance(step, Mapping):
+        return [f"step {step!r}"]
+    faults = [f"key {key!r}" for key in step.keys() - {"fields", "category", "service"}]
+    for field, targets in (step.get("fields") or {"no fields": ""}).items():
+        names = targets if isinstance(targets, list) else [targets]
+        faults += [f"{field}: {name!r}" for name in names or [""] if not _TARGET.fullmatch(name)]
+    return faults
+
+
+@pytest.mark.parametrize("standard", sorted(_PRODUCTS))
+def test_a_sigma_block_names_its_products_and_well_formed_steps(standard: str):
+    block = read_yaml(FIELD_MAPS / standard / "_default.yaml").get("sigma") or {}
+    assert block.keys() == _PRODUCTS[standard]
+    faults = {
+        product: found
+        for product, steps in block.items()
+        if (found := [fault for step in steps for fault in _step_faults(step)])
+    }
+    assert not faults
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "Not A Name",
+        ["ecs_windows"],
+        {"service": "auditd"},
+        {"fields": {}},
+        {"fields": {"a0": []}},
+        {"fields": {"a0": "process.args[x]"}},
+        {"fields": {"a0": "process.args"}, "servise": "auditd"},
+    ],
+)
+def test_a_malformed_sigma_step_is_reported(step: object):
+    assert _step_faults(step)
+
+
+def _ecs_steps(product: str) -> list[Mapping]:
+    steps = read_yaml(FIELD_MAPS / "ecs" / "_default.yaml")["sigma"][product]
+    return [step for step in steps if isinstance(step, Mapping)]
+
+
+def test_an_endpoint_rename_lands_on_an_ecs_column():
+    columns = _columns("meta/elastic/ecs")
+    for product in ("linux", "macos"):
+        targets = _ecs_steps(product)[0]["fields"].values()
+        assert not {name for name in targets if name.replace(".", "_") not in columns}
+
+
+# The transform writes these with the rest of the record, and the schema gives them no column.
+_AUDITD_WITHOUT_A_COLUMN = {
+    *(f"auditd.log.a{n}" for n in range(4, 8)),
+    "auditd.log.nametype",
+}
+
+
+def test_an_auditd_rename_lands_on_a_field_of_the_shipped_auditd_source():
+    text = (ROOT / "additional" / "auditd" / "log.yaml").read_text(encoding="utf-8")
+    known = set(re.findall(r"@source: (\S+?)'", text)) | _AUDITD_WITHOUT_A_COLUMN
+    ecs = _columns("meta/elastic/ecs")
+    fields = next(step["fields"] for step in _ecs_steps("linux") if step.get("service"))
+    names = {
+        name
+        for targets in fields.values()
+        for name in (targets if isinstance(targets, list) else [targets])
+    }
+    missing = {
+        name
+        for name in names
+        if name not in known and re.sub(r"\[\d+\]$", "", name).replace(".", "_") not in ecs
+    }
+    assert not missing
+    # The number is in `syscall`. Rules name the call, which is in `SYSCALL`.
+    assert fields["SYSCALL"] == "auditd.log.SYSCALL"
+    # An existing `user.id` stops the transform's rename, and the record keeps `auditd.log.uid`.
+    assert fields["uid"] == ["user.id", "auditd.log.uid"]
+
+
+def _cim_renames(product: str) -> dict[str, str]:
+    """Return the renames a CIM rule of one product gets after `splunk_cim`."""
+    *_, pipeline, strip = read_yaml(FIELD_MAPS / "cim" / "_default.yaml")["sigma"][product]
+    assert pipeline == "splunk_cim"
+    return strip["fields"]
+
+
+def _splunk_cim_names() -> set[str]:
+    """Return every field name the installed `splunk_cim` mapping writes."""
+    return {
+        name
+        for item in splunk_cim_data_model().items
+        if isinstance(item.transformation, FieldMappingTransformation)
+        for target in item.transformation.mapping.values()
+        for name in ([target] if isinstance(target, str) else target)
+    }
+
+
+@pytest.mark.parametrize("product", sorted(_PRODUCTS["cim"]))
+def test_a_cim_rule_reads_the_name_splunk_cim_puts_the_dataset_before(product):
+    renames = _cim_renames(product)
+
+    assert renames.keys() == _splunk_cim_names()
+    assert renames == {name: name.partition(".")[2] for name in renames}

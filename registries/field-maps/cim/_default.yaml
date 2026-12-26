@@ -26,62 +26,13 @@ sigma:
     - splunk_cim
     # splunk_cim puts the data model dataset before each name, and records hold the name alone.
     - &bare
-      fields:
-        All_Traffic.app: app
-        All_Traffic.dest: dest
-        All_Traffic.dest_ip: dest_ip
-        All_Traffic.dest_port: dest_port
-        All_Traffic.src: src
-        All_Traffic.src_ip: src_ip
-        All_Traffic.src_port: src_port
-        All_Traffic.transport: transport
-        All_Traffic.user: user
-        DNS.answer: answer
-        DNS.dest: dest
-        DNS.dest_port: dest_port
-        DNS.query: query
-        DNS.query_type: query_type
-        DNS.record_type: record_type
-        DNS.reply_code_id: reply_code_id
-        DNS.src: src
-        DNS.src_port: src_port
-        DNS.transaction_id: transaction_id
-        DNS.ttl: ttl
-        Filesystem.dest: dest
-        Filesystem.file_create_time: file_create_time
-        Filesystem.file_path: file_path
-        Filesystem.process_guid: process_guid
-        Filesystem.process_id: process_id
-        Filesystem.process_path: process_path
-        Processes.dest: dest
-        Processes.original_file_name: original_file_name
-        Processes.parent_process: parent_process
-        Processes.parent_process_guid: parent_process_guid
-        Processes.parent_process_id: parent_process_id
-        Processes.parent_process_path: parent_process_path
-        Processes.process: process
-        Processes.process_current_directory: process_current_directory
-        Processes.process_guid: process_guid
-        Processes.process_id: process_id
-        Processes.process_integrity_level: process_integrity_level
-        Processes.process_path: process_path
-        Processes.user: user
-        Registry.action: action
-        Registry.dest: dest
-        Registry.process_guid: process_guid
-        Registry.process_id: process_id
-        Registry.process_path: process_path
-        Registry.registry_key_name: registry_key_name
-        Registry.registry_value_data: registry_value_data
-        Web.dest: dest
-        Web.dest_ip: dest_ip
-        Web.http_method: http_method
-        Web.http_referrer: http_referrer
-        Web.http_user_agent: http_user_agent
-        Web.src: src
-        Web.uri_path: uri_path
-        Web.uri_query: uri_query
-        Web.url: url
+      prefixes:
+        All_Traffic.: ""
+        DNS.: ""
+        Filesystem.: ""
+        Processes.: ""
+        Registry.: ""
+        Web.: ""
   "*":
     - splunk_cim
     - *bare

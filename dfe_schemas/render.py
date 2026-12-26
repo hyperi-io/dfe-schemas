@@ -1042,9 +1042,7 @@ class Renderer:
         """One setting's ``value [MIN a] [MAX b] [CONST]`` text."""
         if not isinstance(setting, dict):
             return str(setting)
-        unknown = set(setting) - {"value", "min", "max", "const"}
-        if unknown:
-            raise SchemaError(f"setting {name}: unknown keys {sorted(unknown)}")
+        reject_unread_keys(setting, {"value", "min", "max", "const"}, what=f"setting {name}")
         bounds = {key: setting[key] for key in ("value", "min", "max") if key in setting}
         if "value" not in bounds:
             raise SchemaError(f"setting {name}: a constrained setting needs a value")

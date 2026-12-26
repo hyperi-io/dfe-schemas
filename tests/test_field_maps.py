@@ -31,12 +31,7 @@ FIELD_MAPS = ROOT / "registries" / "field-maps"
 
 # Every shipped map targets the ECS physical vocabulary under the default header.
 HEADER_PROFILE = "timeseries"
-VOCABULARY = {
-    "cim": "meta/elastic/ecs",
-    "ecs": "meta/elastic/ecs",
-    "ocsf": "meta/elastic/ecs",
-    "sigma": "meta/elastic/ecs",
-}
+VOCABULARY = "meta/elastic/ecs"
 
 
 def _columns(ref: str) -> frozenset[str]:
@@ -49,25 +44,16 @@ def _field_maps() -> list[Path]:
     return sorted(FIELD_MAPS.glob("*/*.yaml"))
 
 
-def test_every_standard_with_a_field_map_declares_its_vocabulary():
-    standards = {path.parent.name for path in _field_maps()}
-    assert standards, f"no field maps found under {FIELD_MAPS}"
-    assert standards <= VOCABULARY.keys(), (
-        f"no vocabulary declared for {sorted(standards - VOCABULARY.keys())}"
-    )
-
-
 @pytest.mark.parametrize("path", _field_maps(), ids=lambda path: f"{path.parent.name}/{path.name}")
 def test_every_target_is_a_column_of_the_schema_it_maps_onto(path: Path):
     doc = read_yaml(path) or {}
     mappings = doc.get("mappings") or {}
     assert mappings, f"{path.relative_to(ROOT)} maps nothing"
 
-    ref = VOCABULARY[path.parent.name]
-    columns = _columns(ref)
+    columns = _columns(VOCABULARY)
     missing = {field: target for field, target in mappings.items() if target not in columns}
     assert not missing, (
-        f"{path.relative_to(ROOT)} targets columns {HEADER_PROFILE} + {ref} does not "
+        f"{path.relative_to(ROOT)} targets columns {HEADER_PROFILE} + {VOCABULARY} does not "
         f"define: {missing}"
     )
 
@@ -109,7 +95,9 @@ def _step_faults(step: object) -> list[str]:
         return [] if re.fullmatch(r"[a-z][a-z0-9_]*", step) else [f"mapping name {step!r}"]
     if not isinstance(step, Mapping):
         return [f"step {step!r}"]
-    faults = [f"key {key!r}" for key in step.keys() - {"fields", "category", "service"}]
+    faults = [f"key {key!r}" for key in step.keys() - {"fields", "prefixes", "category", "service"}]
+    if "prefixes" in step and "fields" not in step:
+        return faults if step["prefixes"] else [*faults, "no prefixes"]
     for field, targets in (step.get("fields") or {"no fields": ""}).items():
         names = targets if isinstance(targets, list) else [targets]
         faults += [f"{field}: {name!r}" for name in names or [""] if not _TARGET.fullmatch(name)]
@@ -135,6 +123,7 @@ def test_a_sigma_block_names_its_products_and_well_formed_steps(standard: str):
         ["ecs_windows"],
         {"service": "auditd"},
         {"fields": {}},
+        {"prefixes": {}},
         {"fields": {"a0": []}},
         {"fields": {"a0": "process.args[x]"}},
         {"fields": {"a0": "process.args"}, "servise": "auditd"},
@@ -150,7 +139,7 @@ def _ecs_steps(product: str) -> list[Mapping]:
 
 
 def test_an_endpoint_rename_lands_on_an_ecs_column():
-    columns = _columns("meta/elastic/ecs")
+    columns = _columns(VOCABULARY)
     for product in ("linux", "macos"):
         targets = _ecs_steps(product)[0]["fields"].values()
         assert not {name for name in targets if name.replace(".", "_") not in columns}
@@ -166,7 +155,7 @@ _AUDITD_WITHOUT_A_COLUMN = {
 def test_an_auditd_rename_lands_on_a_field_of_the_shipped_auditd_source():
     text = (ROOT / "additional" / "auditd" / "log.yaml").read_text(encoding="utf-8")
     known = set(re.findall(r"@source: (\S+?)'", text)) | _AUDITD_WITHOUT_A_COLUMN
-    ecs = _columns("meta/elastic/ecs")
+    ecs = _columns(VOCABULARY)
     fields = next(step["fields"] for step in _ecs_steps("linux") if step.get("service"))
     names = {
         name
@@ -185,13 +174,6 @@ def test_an_auditd_rename_lands_on_a_field_of_the_shipped_auditd_source():
     assert fields["uid"] == ["user.id", "auditd.log.uid"]
 
 
-def _cim_renames(product: str) -> dict[str, str]:
-    """Return the renames a CIM rule of one product gets after `splunk_cim`."""
-    *_, pipeline, strip = read_yaml(FIELD_MAPS / "cim" / "_default.yaml")["sigma"][product]
-    assert pipeline == "splunk_cim"
-    return strip["fields"]
-
-
 def _splunk_cim_names() -> set[str]:
     """Return every field name the installed `splunk_cim` mapping writes."""
     return {
@@ -205,7 +187,8 @@ def _splunk_cim_names() -> set[str]:
 
 @pytest.mark.parametrize("product", sorted(_PRODUCTS["cim"]))
 def test_a_cim_rule_reads_the_name_splunk_cim_puts_the_dataset_before(product):
-    renames = _cim_renames(product)
+    *_, pipeline, strip = read_yaml(FIELD_MAPS / "cim" / "_default.yaml")["sigma"][product]
+    datasets = {f"{name.partition('.')[0]}." for name in _splunk_cim_names()}
 
-    assert renames.keys() == _splunk_cim_names()
-    assert renames == {name: name.partition(".")[2] for name in renames}
+    assert pipeline == "splunk_cim"
+    assert strip == {"prefixes": dict.fromkeys(datasets, "")}

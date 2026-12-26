@@ -25,6 +25,7 @@ from dfe_schemas.loader import (
     REGISTRIES_DIR,
     SchemaError,
     read_yaml,
+    reject_unread_keys,
 )
 
 __all__ = ["CATALOGUE_FILE", "DDLCatalogue", "IndexSpec", "TableDefaults"]
@@ -149,9 +150,7 @@ def _spec(raw: Any, where: str, *, override: bool = False) -> IndexSpec:
         if override
         else {"type", "granularity", "expression", "suffix", "when_nullable"}
     )
-    unknown = set(raw) - allowed
-    if unknown:
-        raise SchemaError(f"{where}: unknown keys {sorted(unknown)}")
+    reject_unread_keys(raw, allowed, what=where)
     index_type = raw.get("type")
     granularity = raw.get("granularity")
     if not isinstance(index_type, str) or not index_type.strip():
@@ -225,9 +224,7 @@ class DDLCatalogue:
         data = read_yaml(path)
         if not isinstance(data, dict):
             raise SchemaError(f"{path}: must be a mapping")
-        unknown = set(data) - {"version", "table", "use_cases"}
-        if unknown:
-            raise SchemaError(f"{path}: unknown keys {sorted(unknown)}")
+        reject_unread_keys(data, {"version", "table", "use_cases"}, what=str(path))
         version = data.get("version")
         if isinstance(version, bool) or not isinstance(version, int):
             raise SchemaError(f"{path}: 'version' must be an integer")

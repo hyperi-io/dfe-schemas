@@ -194,7 +194,7 @@ def test_a_profile_setting_renders_its_constraint(settings, rendered):
     ("setting", "problem"),
     [
         pytest.param({"min": 1, "max": 2}, "needs a value", id="no-value"),
-        pytest.param({"value": 1, "ceiling": 2}, "unknown keys", id="unknown-key"),
+        pytest.param({"value": 1, "ceiling": 2}, "nothing reads", id="unknown-key"),
         pytest.param({"value": 1, "max": "2"}, "must be a number", id="string-bound"),
         pytest.param({"value": True}, "must be a number", id="bool-value"),
         pytest.param({"value": 1, "const": "yes"}, "true or false", id="const-not-bool"),

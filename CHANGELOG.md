@@ -3,6 +3,20 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.2.35](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.34...v0.2.35) (2026-12-26)
+
+### What's Changed
+* fix: drop the topic permissions block by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/156
+* docs: align docs/ with code and consuming repos by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/157
+* fix(test): test against ClickHouse 26.8 by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/155
+* fix: omit the default codec from alias columns by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/158
+* fix: reject keys and columns a schema can't use, match docs to code by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/159
+* docs: put the licence badge before the Python badge by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/160
+* fix: say how a Sigma rule's fields are renamed by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/161
+* fix: correct Sigma field names and key checks by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/162
+* fix: strip dataset prefixes from CIM field names by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/163
+* fix: map the rest of the CIM names, correct the schema pages by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/164
+
 ## [0.2.34](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.33...v0.2.34) (2026-12-22)
 
 ### What's Changed

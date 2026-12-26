@@ -10,7 +10,14 @@ The fixed lists dfe-engine validates and renders against live in `registries/`, 
 
 `field-maps/<standard>/_default.yaml` lists the default field map for each view standard: `cim`, `ecs`, `ocsf` and `sigma`. dfe-engine seeds its field-map store from it.
 
-Its `sigma` block says how a Sigma rule's fields are renamed to the standard's, so a hunt reads the names the source holds. It is keyed by the rule's `product`, with `"*"` for the products not listed. Each step is the name of a mapping an installed pySigma package holds, such as `ecs_windows`, or a `fields` table with an optional `category` or `service`. Steps apply in order. An empty list keeps the rule's names, and a product with no entry is rejected.
+The `sigma` block in the `cim`, `ecs` and `sigma` maps says how a Sigma rule's fields are renamed, so a hunt reads the names the source holds. OCSF has no such block, so a hunt from a Sigma rule on an OCSF source is rejected. The block is keyed by the rule's `product`, with `"*"` for the products not listed. An empty list keeps the rule's names, and a product with no entry is rejected.
+
+Steps apply in order. A step is one of two things:
+
+- The name of a mapping an installed pySigma package holds, such as `ecs_windows`.
+- A `fields` table, with an optional `category` or `service` that limits it to those rules. A target is a field name, `process.args[1]` for one item of a list (counted from 0), or a list of names. A rule matches when any name in the list does.
+
+The ECS map's `auditd` step fits the records of Elastic's `auditd` integration, which the auditd parser in dfe-transform-elastic also writes. The `auditd_manager` integration joins an event's records into one, so rules that test a single record's `type` don't match its data.
 
 `catalogue-tags.yaml` lists the [catalogue](catalogue.md)'s folders, with the name and description the console shows. dfe-engine serves it at `GET /api/v1/sources/catalogue-tags`.
 

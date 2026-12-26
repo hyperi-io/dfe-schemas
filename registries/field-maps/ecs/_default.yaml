@@ -49,18 +49,19 @@ sigma:
     - service: auditd
       fields:
         type: auditd.log.record_type
-        SYSCALL: auditd.log.syscall
+        SYSCALL: auditd.log.SYSCALL
         exe: process.executable
         comm: process.name
         euid: user.effective.id
-        a0: auditd.log.a0
-        a1: auditd.log.a1
-        a2: auditd.log.a2
-        a3: auditd.log.a3
-        a4: auditd.log.a4
-        a5: auditd.log.a5
-        a6: auditd.log.a6
-        a7: auditd.log.a7
+        # An EXECVE record's arguments are in process.args, every other record's here.
+        a0: [auditd.log.a0, "process.args[0]"]
+        a1: [auditd.log.a1, "process.args[1]"]
+        a2: [auditd.log.a2, "process.args[2]"]
+        a3: [auditd.log.a3, "process.args[3]"]
+        a4: [auditd.log.a4, "process.args[4]"]
+        a5: [auditd.log.a5, "process.args[5]"]
+        a6: [auditd.log.a6, "process.args[6]"]
+        a7: [auditd.log.a7, "process.args[7]"]
         key: auditd.log.key
         name: auditd.log.name
         nametype: auditd.log.nametype

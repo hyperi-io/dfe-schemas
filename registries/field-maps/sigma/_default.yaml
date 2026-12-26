@@ -129,4 +129,100 @@ mappings:
   uri: url_original
 # The steps that rename a Sigma rule's fields to this standard's (docs/registries.md).
 sigma:
-  "*": []
+  # The network_direction column holds a direction, not Sysmon's Initiated.
+  "*":
+    - values: &direction {Initiated: {"true": egress, "false": ingress}}
+  # A log_sources step says which events each Sigma log source means, in Sysmon's names.
+  windows:
+    - values: *direction
+    - log_sources:
+        - {category: process_creation, where: [{Channel: &sysmon Microsoft-Windows-Sysmon/Operational, EventID: 1}, {Channel: Security, EventID: 4688}]}
+        - {category: registry_set, where: [{Channel: *sysmon, EventID: 13}]}
+        - {category: file_event, where: [{Channel: *sysmon, EventID: 11}]}
+        - {category: ps_script, where: [{Channel: &powershell [Microsoft-Windows-PowerShell/Operational, PowerShellCore/Operational], EventID: 4104}]}
+        - {service: security, where: [{Channel: Security}]}
+        - {category: image_load, where: [{Channel: *sysmon, EventID: 7}]}
+        - {service: system, where: [{Channel: System}]}
+        - {category: network_connection, where: [{Channel: *sysmon, EventID: 3}]}
+        - {category: registry_event, where: [{Channel: *sysmon, EventID: [12, 13, 14]}]}
+        - {category: ps_module, where: [{Channel: *powershell, EventID: 4103}]}
+        - {service: application, where: [{Channel: Application}]}
+        - {category: process_access, where: [{Channel: *sysmon, EventID: 10}]}
+        - {category: dns_query, where: [{Channel: *sysmon, EventID: 22}]}
+        - {category: pipe_created, where: [{Channel: *sysmon, EventID: [17, 18]}]}
+        - {service: windefend, where: [{Channel: Microsoft-Windows-Windows Defender/Operational}]}
+        - {category: create_remote_thread, where: [{Channel: *sysmon, EventID: 8}]}
+        - {category: file_delete, where: [{Channel: *sysmon, EventID: 23}]}
+        - {category: driver_load, where: [{Channel: *sysmon, EventID: 6}]}
+        - {category: registry_delete, where: [{Channel: *sysmon, EventID: 12, EventType: [DeleteKey, DeleteValue]}]}
+        - {category: registry_add, where: [{Channel: *sysmon, EventID: 12, EventType: CreateKey}]}
+        - {category: registry_rename, where: [{Channel: *sysmon, EventID: 14}]}
+        - {category: create_stream_hash, where: [{Channel: *sysmon, EventID: 15}]}
+        - {category: ps_classic_start, where: [{Channel: Windows PowerShell, EventID: 400}]}
+        - {category: ps_classic_provider_start, where: [{Channel: Windows PowerShell, EventID: 600}]}
+        - {category: ps_classic_script, where: [{Channel: Windows PowerShell, EventID: 800}]}
+        - {category: wmi_event, where: [{Channel: *sysmon, EventID: [19, 20, 21]}]}
+        - {category: file_change, where: [{Channel: *sysmon, EventID: 2}]}
+        - {category: process_termination, where: [{Channel: *sysmon, EventID: 5}, {Channel: Security, EventID: 4689}]}
+        - {category: raw_access_thread, where: [{Channel: *sysmon, EventID: 9}]}
+        - {category: process_tampering, where: [{Channel: *sysmon, EventID: 25}]}
+        - {category: clipboard_capture, where: [{Channel: *sysmon, EventID: 24}]}
+        - {category: file_delete_detected, where: [{Channel: *sysmon, EventID: 26}]}
+        - {category: file_block_executable, where: [{Channel: *sysmon, EventID: 27}]}
+        - {category: file_block_shredding, where: [{Channel: *sysmon, EventID: 28}]}
+        - {category: file_executable_detected, where: [{Channel: *sysmon, EventID: 29}]}
+        - {category: sysmon_status, where: [{Channel: *sysmon, EventID: [4, 16]}]}
+        - {category: sysmon_error, where: [{Channel: *sysmon, EventID: 255}]}
+        - {service: sysmon, where: [{Channel: *sysmon}]}
+        - {service: powershell, where: [{Channel: *powershell}]}
+        - {service: powershell-classic, where: [{Channel: Windows PowerShell}]}
+        - {service: taskscheduler, where: [{Channel: Microsoft-Windows-TaskScheduler/Operational}]}
+        - {service: wmi, where: [{Channel: Microsoft-Windows-WMI-Activity/Operational}]}
+        - {service: appxdeployment-server, where: [{Channel: Microsoft-Windows-AppXDeploymentServer/Operational}]}
+        - {service: codeintegrity-operational, where: [{Channel: Microsoft-Windows-CodeIntegrity/Operational}]}
+        - {service: firewall-as, where: [{Channel: Microsoft-Windows-Windows Firewall With Advanced Security/Firewall}]}
+        - {service: msexchange-management, where: [{Channel: MSExchange Management}]}
+        - {service: bits-client, where: [{Channel: Microsoft-Windows-Bits-Client/Operational}]}
+        - {service: dns-client, where: [{Channel: Microsoft-Windows-DNS Client Events/Operational}]}
+        - {service: dns-server, where: [{Channel: DNS Server}]}
+        - {service: dns-server-audit, where: [{Channel: Microsoft-Windows-DNS-Server/Audit}]}
+        - {service: dns-server-analytic, where: [{Channel: Microsoft-Windows-DNS-Server/Analytical}]}
+        - {service: iis-configuration, where: [{Channel: Microsoft-IIS-Configuration/Operational}]}
+        - {service: ntlm, where: [{Channel: Microsoft-Windows-NTLM/Operational}]}
+        - {service: adfs, where: [{Channel: AD FS/Admin}]}
+        - {service: dhcp, where: [{Channel: Microsoft-Windows-DHCP-Server/Operational}]}
+        - {service: applocker, where: [{Channel: [Microsoft-Windows-AppLocker/MSI and Script, Microsoft-Windows-AppLocker/EXE and DLL, Microsoft-Windows-AppLocker/Packaged app-Deployment, Microsoft-Windows-AppLocker/Packaged app-Execution]}]}
+        - {service: printservice-admin, where: [{Channel: Microsoft-Windows-PrintService/Admin}]}
+        - {service: printservice-operational, where: [{Channel: Microsoft-Windows-PrintService/Operational}]}
+        - {service: smbclient-security, where: [{Channel: Microsoft-Windows-SmbClient/Security}]}
+        - {service: smbclient-connectivity, where: [{Channel: Microsoft-Windows-SmbClient/Connectivity}]}
+        - {service: smbserver-connectivity, where: [{Channel: Microsoft-Windows-SMBServer/Connectivity}]}
+        - {service: driver-framework, where: [{Channel: Microsoft-Windows-DriverFrameworks-UserMode/Operational}]}
+        - {service: terminalservices-localsessionmanager, where: [{Channel: Microsoft-Windows-TerminalServices-LocalSessionManager/Operational}]}
+        - {service: servicebus-client, where: [{Channel: &servicebus [Microsoft-ServiceBus-Client/Operational, Microsoft-ServiceBus-Client/Admin]}]}
+        - {service: microsoft-servicebus-client, where: [{Channel: *servicebus}]}
+        - {service: ldap, where: [{Channel: Microsoft-Windows-LDAP-Client/Debug}]}
+        - {service: ldap_debug, where: [{Channel: Microsoft-Windows-LDAP-Client/Debug}]}
+        - {service: security-mitigations, where: [{Channel: [Microsoft-Windows-Security-Mitigations/Kernel Mode, Microsoft-Windows-Security-Mitigations/User Mode]}]}
+        - {service: diagnosis-scripted, where: [{Channel: Microsoft-Windows-Diagnosis-Scripted/Operational}]}
+        - {service: shell-core, where: [{Channel: Microsoft-Windows-Shell-Core/Operational}]}
+        - {service: openssh, where: [{Channel: OpenSSH/Operational}]}
+        - {service: bitlocker, where: [{Channel: Microsoft-Windows-BitLocker/BitLocker Management}]}
+        - {service: vhdmp, where: [{Channel: Microsoft-Windows-VHDMP/Operational}]}
+        - {service: lsa-server, where: [{Channel: Microsoft-Windows-LSA/Operational}]}
+        - {service: appxpackaging-om, where: [{Channel: Microsoft-Windows-AppxPackaging/Operational}]}
+        - {service: appmodel-runtime, where: [{Channel: Microsoft-Windows-AppModel-Runtime/Admin}]}
+        - {service: capi2, where: [{Channel: Microsoft-Windows-CAPI2/Operational}]}
+        - {service: certificateservicesclient-lifecycle-system, where: [{Channel: Microsoft-Windows-CertificateServicesClient-Lifecycle-System/Operational}]}
+        - {service: application-experience, where: [{Channel: [Microsoft-Windows-Application-Experience/Program-Telemetry, Microsoft-Windows-Application-Experience/Program-Compatibility-Assistant]}]}
+        - {service: hyper-v-worker, where: [{Channel: Microsoft-Windows-Hyper-V-Worker}]}
+        - {service: kernel-event-tracing, where: [{Channel: Microsoft-Windows-Kernel-EventTracing}]}
+        - {service: kernel-shimengine, where: [{Channel: [Microsoft-Windows-Kernel-ShimEngine/Operational, Microsoft-Windows-Kernel-ShimEngine/Diagnostic]}]}
+        - {service: ntfs, where: [{Channel: Microsoft-Windows-Ntfs/Operational}]}
+        - {service: sense, where: [{Channel: Microsoft-Windows-SENSE/Operational}]}
+  linux:
+    - values: *direction
+    - log_sources:
+        - {category: process_creation, where: [{Channel: Linux-Sysmon/Operational, EventID: 1}]}
+        - {category: network_connection, where: [{Channel: Linux-Sysmon/Operational, EventID: 3}]}
+        - {category: file_event, where: [{Channel: Linux-Sysmon/Operational, EventID: 11}]}

@@ -216,7 +216,7 @@ Each field's type and default:
 
 `attribute`: Storage attributes: `nullable`, `not_null`, `materialized`, `alias` and the retired `lowcardinality`. Takes a single string or a list.
 
-`use_case`: The question the column is asked, which picks its index: `dimension`, `exact_match`, `range`, `word_search`, `substring_search`, `key_search`, `similarity_search(<dims>)`.
+`use_case`: The question the column is asked, which picks its index: `dimension`, `exact_match`, `range`, `word_search`, `substring_search`, `caseless_search`, `key_search`, `similarity_search(<dims>)`.
 
 `default`: Raw ClickHouse DEFAULT expression (`"now64(3)"`, `"generateUUIDv7()"`). The MATERIALIZED or ALIAS expression when one of those attributes is set.
 
@@ -238,7 +238,7 @@ Each field's type and default:
 
 A column written with `type` takes these keys and no others. The loader rejects any other, `index` included: `use_case` picks the index. A `ch_type` column under `tables/` takes the keys on the [Table definitions](tables.md#column-keys) page.
 
-`index` has two other homes. An entry in a derived schema's `select` can set it to any use case, such as `exact_match` or `word_search`. `none` drops the index. On a source's column in dfe-engine it is the index TYPE and GRANULARITY as ClickHouse takes them. There it wins over `use_case`.
+`index` has two other homes. An entry in a derived schema's `select` can set it to any use case, such as `exact_match` or `word_search`. `none` drops the index. The entry can also set `cardinality` to what this source puts in the column. On a source's column in dfe-engine it is the index TYPE and GRANULARITY as ClickHouse takes them. There it wins over `use_case`.
 
 ### Synthetic data hints
 
@@ -364,7 +364,7 @@ Cardinality is how many distinct values the column holds. It is one declaration 
 | `high` | plain | `bloom_filter`, bounded and probabilistic |
 | `unknown` *(default)* | plain | `bloom_filter` |
 
-`unknown` is the default. A column nobody has counted gets no dictionary and an index with a cost that doesn't grow with the column.
+Nobody re-reviews a field that looks decided so a column nobody has counted says `unknown`. It gets no dictionary. Under `exact_match` it takes a `bloom_filter`, which doesn't grow with the column.
 
 Measure it rather than guess it. An Elasticsearch index template has no cardinality, so dfe-engine's template importer leaves an imported column `unknown`, and so is every column of `meta/elastic/ecs.yaml`. The importer's one exception is a `constant_keyword`, which it reads as `low` because it holds one value.
 
@@ -423,6 +423,7 @@ A use case names the question you ask the column, never the ClickHouse index tha
 | `range` | I query ranges, between, time windows: `WHERE latency > 100` | latency_ms, timestamp |
 | `word_search` | I search for whole words: `WHERE hasToken(message, 'error')` | message, log_body |
 | `substring_search` | I search inside words: `WHERE message LIKE '%refused%'` | syslog_message |
+| `caseless_search` | I search inside words, in any case: `WHERE lower(command) LIKE '%-enc%'` | process_command_line |
 | `key_search` | I search the keys and values of a map column | attributes, labels |
 | `similarity_search(<dims>)` | I find records similar to this one | embedding |
 | *(empty)* | No index | raw payload, metadata |
@@ -436,6 +437,7 @@ A use case names the question you ask the column, never the ClickHouse index tha
 | `range` | `integer`, `float`, `datetime`, `timestamp`, `date`, `ip` |
 | `word_search` | `string`, `text` |
 | `substring_search` | `string`, `text` |
+| `caseless_search` | `string`, `text` |
 | `key_search` | `map` |
 | `similarity_search` | `vector` |
 
@@ -452,6 +454,7 @@ Each use case renders the index below on the ClickHouse the stack pins. Read the
 | `range` | `minmax` | 4 |
 | `word_search` | `text(tokenizer=splitByNonAlpha)` | 1 |
 | `substring_search` | `text(tokenizer=ngrams(3))` | 1 |
+| `caseless_search` | `text(tokenizer=ngrams(3))` on `lower(col)` | 1 |
 | `key_search` | two `text(tokenizer=array)` indexes | 1 |
 | `similarity_search(<dims>)` | `vector_similarity('hnsw', 'cosineDistance', <dims>)` | 100000000 |
 
@@ -464,6 +467,8 @@ Each use case renders the index below on the ClickHouse the stack pins. Read the
 `word_search`: Text index (ClickHouse 26.2 and later), row-level filtering.
 
 `substring_search`: Character n-gram text index for substring matching.
+
+`caseless_search`: The same n-gram index over the lower-cased text, for a query that ignores case. Query it as `lower(col) LIKE` with a lower-case pattern.
 
 `key_search`: One index over `mapKeys(col)` and one over `mapValues(col)`. A text index rejects a `Map` column itself so the keys and the values are indexed apart.
 
@@ -481,6 +486,7 @@ The catalogue holds one answer per use case. `tokenbf_v1` and `ngrambf_v1` are n
 | A time window, a numeric range, an address range | `range` | `col > 100` or a `BETWEEN` |
 | A whole word in free text | `word_search` | `hasToken(col, 'refused')`, `hasAnyTokens`, `hasAllTokens` |
 | A fragment of at least 3 characters | `substring_search` | `col LIKE '%efuse%'` |
+| A fragment of at least 3 characters, in any case | `caseless_search` | `lower(col) LIKE '%efuse%'` |
 | A key or value in a map | `key_search` | `mapContainsKey(col, 'k')`, `has(mapValues(col), 'v')` |
 | The nearest embeddings | `similarity_search(<dims>)` | `ORDER BY cosineDistance(col, [...]) LIMIT 10` |
 
@@ -652,7 +658,7 @@ Profile: Always first. A source column can't override a profile column.
 
 Meta schema: The source's base columns.
 
-Derived schema: Narrows the source columns to its `select` list in that order. A selected column may override `index` and nothing else, where `none` keeps the column without an index. A name the base lacks is an error. A base column dfe-engine promoted out of `_json` (`_field_type: promoted`) stays, after the selected ones, though the list doesn't name it.
+Derived schema: Narrows the source columns to its `select` list in that order. A selected column may override `index` and `cardinality` and nothing else. `index: none` keeps the column without an index. A name the base lacks is an error. A base column dfe-engine promoted out of `_json` (`_field_type: promoted`) stays, after the selected ones, though the list doesn't name it.
 
 A derived schema version also takes `capture_json` and `capture_raw`, both `true` when left out. `false` tells dfe-loader to leave `_json` or `_raw` empty.
 
@@ -772,7 +778,7 @@ dfe-engine issues `ALTER TABLE ... MODIFY SETTING` on a JSON table that exists w
 | `partition_granularity` | From `registries/ddl.yaml` | `day` or `month` |
 | `partition_by` | `None` | Raw `PARTITION BY` |
 | `order_by` | `None` | Raw `ORDER BY` |
-| `primary_key` | `None` | Raw `PRIMARY KEY`, with `order_by` alone |
+| `primary_key` | `None` | Raw `PRIMARY KEY`, ignored without `order_by` |
 | `extra_indexes` | `[]` | Raw `INDEX` lines, after the columns' |
 | `index_granularity` | From `registries/ddl.yaml` | ClickHouse granule size |
 | `ttl_only_drop_parts` | `True` | Whether that setting is written |

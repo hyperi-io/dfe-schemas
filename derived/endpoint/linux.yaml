@@ -1,0 +1,62 @@
+base: meta/elastic/ecs
+base_version: "1.0.0"
+current: "1.0.0"
+versions:
+  "1.0.0":
+    date: "2026-12-27"
+    summary: Linux audit and Sysmon events, the ECS columns detection rules read
+    select:
+    - name: event_category
+    - name: event_type
+    - name: event_outcome
+      cardinality: low
+    - name: event_sequence
+    - name: tags
+      index: exact_match
+    - name: host_name
+    - name: host_id
+    - name: user_name
+    - name: user_id
+    - name: user_effective_id
+    - name: process_entity_id
+      index: exact_match
+    - name: process_pid
+    - name: process_executable
+    - name: process_name
+      cardinality: low
+    - name: process_command_line
+    - name: process_working_directory
+    - name: process_parent_entity_id
+      index: exact_match
+    - name: process_parent_pid
+    - name: process_parent_executable
+    - name: process_parent_name
+      cardinality: low
+    - name: process_parent_command_line
+    - name: process_args
+    - name: process_hash_md5
+      index: exact_match
+    - name: process_hash_sha1
+      index: exact_match
+    - name: process_hash_sha256
+      index: exact_match
+    - name: file_path
+    - name: file_name
+    - name: network_direction
+      cardinality: low
+    - name: network_transport
+      cardinality: low
+    - name: source_ip
+      index: exact_match
+    - name: source_port
+    - name: source_domain
+    - name: destination_ip
+      index: exact_match
+    - name: destination_port
+    - name: destination_domain
+    - name: threat_tactic_id
+    - name: threat_tactic_name
+    - name: threat_technique_id
+    - name: threat_technique_name
+    - name: threat_technique_subtechnique_id
+    - name: threat_technique_subtechnique_name

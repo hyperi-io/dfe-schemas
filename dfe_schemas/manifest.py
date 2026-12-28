@@ -6,14 +6,15 @@
 #  License:      BUSL-1.1
 #  Copyright:    (c) 2026 HYPERI PTY LIMITED
 
-"""The apply manifest: every object a deployment creates, in the order it is.
+"""The apply manifest: every core object a deployment creates, in order.
 
 One list, read by one applier.
 
-Two things are rejected:
+Among the checks:
 
-* a DUPLICATE id, because the definition that applies second wins with no error
-* a dependency on an id that is unknown or declared LATER, because a view over
+* a DUPLICATE id is rejected, because the second definition would be ignored or
+  overwrite the first with no error
+* so is a dependency on an id that is unknown or declared LATER: a view over
   a table that does not exist yet fails on a fresh cluster and succeeds on every
   re-run
 """
@@ -156,7 +157,11 @@ def _object(raw: Mapping[str, Any], index: int) -> ManifestObject:
 def _check(manifest: Manifest) -> None:
     """Every problem in the manifest at once, so one run names them all."""
     problems: list[str] = []
-    keys = {declared.key for declared in manifest.databases}
+    keys: set[str] = set()
+    for declared in manifest.databases:
+        if declared.key in keys:
+            problems.append(f"database {declared.key!r}: declared twice")
+        keys.add(declared.key)
     seen: set[str] = set()
 
     for obj in manifest.objects:

@@ -280,7 +280,7 @@ def test_the_registry_declares_the_same_vocabulary():
     assert declared["default"] == "unknown"
 
 
-def test_every_shipped_schema_still_renders(renderer):
+def test_every_shipped_schema_renders(renderer):
     """Every shipped object renders at least one statement."""
     for obj in load_manifest(root=ROOT).objects:
         assert renderer.render(obj).statements

@@ -100,12 +100,12 @@ flowchart LR
 ## How data flows
 
 1. A **Definition** describes one object: a table's columns in YAML, a view in SQL, a role or a topic.
-2. The **Manifest** names every core object in the order a deployment creates them, with the definition each one comes from. A source's table isn't in it: that table is created when the source is deployed.
+2. The **Manifest** names every core object in the order a deployment creates them, with the definition each one comes from. A source's table and a state topic aren't in it. The table is created when the source is deployed and the topic when its feature is on.
 3. The **Renderer** turns each manifest entry into statements for one ClickHouse platform, with a checksum that leaves the platform out.
 4. **dfe-engine** reads the pinned wheel at boot, takes the schema lock, and compares each checksum with `dfe.schema_migrations` and the live server. It applies what is absent or additively changed and records the dfe-schemas version each object came from.
 5. **dfe-loader** reads the deployed columns from ClickHouse's `system.columns`, never from this repo.
 
-A change to a table, view, role or topic reaches a deployment through an engine release: the engine image ships the wheel its `uv.lock` pins. Nothing reads this repository directly. A deployment that sets `DFE_ENGINE_SCHEMAS_DIR` to a whole tree (`common-header/` and `manifest.yaml`) reads that one instead. A partial tree overrides the common-header profiles and registries it holds. A change to the catalogue's `detect` blocks reaches one through a dfe-transform-elastic release, which builds its marker table from the wheel version it pins.
+A change to a table, view, role or topic reaches a deployment through an engine release: the engine image ships the wheel its `uv.lock` pins. A deployment that sets `DFE_ENGINE_SCHEMAS_DIR` to a whole tree (`common-header/` and `manifest.yaml`) reads that one instead. A partial tree overrides the common-header profiles and registries it holds. A change to the catalogue's `detect` blocks reaches one through a dfe-transform-elastic release, which builds its marker table from the wheel version it pins.
 
 ## Components
 
@@ -154,7 +154,7 @@ One list, one applier: The core objects a deployment creates are in one file. Ad
 
 `Replicated` engines everywhere: A literal plain engine is accepted on a cluster and lands on one replica, where every query succeeds and the answer depends on which node answered. So there is one engine form and no plain fallback.
 
-One package: The trees sit at the repo root and the wheel has a copy as package data. `schemas_root()` picks whichever exists.
+A package, not a submodule: The trees sit at the repo root so a checkout reads as itself and the wheel has a copy as package data. `schemas_root()` picks whichever exists.
 
 `ruamel.yaml`: It reads YAML 1.2, where an unquoted `on` or `no` is a string. dfe-engine reads the schema trees with the same parser. Its `catalogue/` reader is PyYAML, which reads those words as booleans. Quote them in a catalogue file.
 

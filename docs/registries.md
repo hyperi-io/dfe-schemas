@@ -30,19 +30,19 @@ The CIM map takes the dataset off the names `splunk_cim` writes so `Processes.us
 
 The ECS map's `auditd` step fits the records of Elastic's `auditd` integration, which the auditd parser in dfe-transform-elastic also writes. The `auditd_manager` integration joins an event's records into one so rules that test a single record's `type` don't match its data.
 
-A `values` table, limited the same way, is for a field whose values the events hold under other words. It maps each value a rule writes to the one the events hold, and applies before any rename. A rule testing any other value is rejected. The `sigma` map and the `ecs` steps for Linux and macOS read Sysmon's `Initiated` as `egress` or `ingress` with one. The `ecs_windows` mapping does that itself.
+A `values` table, limited the same way, is for a field whose values the events hold under other words. It maps each value a rule writes to the one the events hold. It applies before any rename. A rule testing any other value is rejected. The `sigma` map and the `ecs` steps for Linux and macOS read Sysmon's `Initiated` as `egress` or `ingress` with one. The `ecs_windows` mapping does that itself.
 
 ```yaml
 - values: {Initiated: {"true": egress, "false": ingress}}
 ```
 
-The same step takes `refused`: a field, and the texts its values never hold. A rule looking for one of them is rejected, and an empty text is every value. The `ecs` map refuses a `DWORD` or `QWORD` in `Details`, a domain in `User` or `ParentUser` and both `IsIpv6` fields.
+The same step takes `refused`: a field and the texts its values never hold. A rule looking for one of them is rejected. An empty text stands for every value. The `ecs` map rejects a Windows rule testing a `DWORD` or `QWORD` in `Details`, a domain in `User` or either `IsIpv6` field.
 
 ## Sigma log sources
 
-A product's list in the `sigma` block can also hold a `log_sources` step, which renames nothing. It says which of a source's events each Sigma log source means, and dfe-engine ANDs that test into the compiled rule.
+A product's list in the `sigma` block can also hold a `log_sources` step, which renames nothing. It says which of a source's events each Sigma log source means. dfe-engine ANDs that test into the compiled rule.
 
-Each entry has a `category`, a `service` or both, and `where`, a list of alternatives. An alternative maps a field to one value or a list of values. An event matches when every field of any one alternative does, and an empty `where` matches every event.
+Each entry has a `category`, a `service` or both, and `where`, a list of alternatives. An alternative maps a field to one value or a list of values. An event matches when every field of any one alternative does. An empty `where` matches every event.
 
 ```yaml
 - log_sources:
@@ -52,7 +52,7 @@ Each entry has a `category`, a `service` or both, and `where`, a list of alterna
         - {winlog.channel: Security, event.code: 4688}
 ```
 
-A rule naming a category and a service uses the entry holding both, and otherwise needs an entry for each. A rule is rejected when its log source has no entry, or when the source lacks a field the entry tests. A source's Sigma view can add or replace entries. The `cim` map lists none, so a CIM source declares its own.
+A rule naming a category and a service uses the entry holding both. Without one it needs an entry for each. A rule is rejected when its log source has no entry or the source lacks a field the entry tests. A source's Sigma view can add or replace entries. The `cim` map lists none so a CIM source declares its own.
 
 ## Index entries in `ddl.yaml`
 

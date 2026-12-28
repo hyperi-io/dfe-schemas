@@ -1,0 +1,48 @@
+current: "1.0.0"
+resource_type: core
+versions:
+  "1.0.0":
+    date: "2026-12-27"
+    type: model
+    summary: macOS event fields ECS has no name for, and the columns a batch is sorted by
+    columns:
+    - name: data_stream_dataset
+      type: string
+      attribute: [not_null]
+      order: 0
+      cardinality: low
+      expr: '@source: data_stream.dataset'
+      comment: Kind of log
+      _field_type: base
+    - name: event_action
+      type: string
+      attribute: [not_null]
+      order: 0
+      cardinality: low
+      expr: '@source: event.action'
+      comment: What the event reports
+      _field_type: base
+    - name: file_original_path
+      type: string
+      cardinality: unknown
+      expr: '@source: file.Ext.original.path'
+      comment: File before a rename or the source of a link
+      _field_type: base
+    - name: macos_target
+      type: string
+      cardinality: unknown
+      expr: '@source: macos.target'
+      comment: What the event acted on
+      _field_type: base
+    - name: macos_subsystem
+      type: string
+      cardinality: unknown
+      expr: '@source: macos.subsystem'
+      comment: Unified log subsystem
+      _field_type: base
+    - name: macos_category
+      type: string
+      cardinality: unknown
+      expr: '@source: macos.category'
+      comment: Unified log category
+      _field_type: base

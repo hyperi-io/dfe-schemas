@@ -11,6 +11,7 @@ import pytest
 import dfe_schemas
 from dfe_schemas.clickhouse import Platform
 from dfe_schemas.deploy_defaults import JSON_TABLE_SETTINGS, json_table_settings
+from dfe_schemas.loader import load_version_entry
 
 WRITE_MARKS = "write_marks_for_substreams_in_compact_parts"
 
@@ -29,8 +30,10 @@ def test_schemas_root_finds_the_trees():
         "topics",
     ):
         assert (root / tree).is_dir(), f"{tree} missing under {root}"
-    # The engine creates a table by its file's name, so the two have to match.
-    assert (root / "tables" / "core" / "main.yaml").is_file()
+    # `table.name` names the table: a default.yaml declaring main once left
+    # dfe.default in place of dfe.main, so the file and the name match.
+    main = root / "tables" / "core" / "main.yaml"
+    assert load_version_entry(main, require_columns=False)["table"]["name"] == "main"
 
 
 def test_the_json_merge_cap_is_a_positive_count():

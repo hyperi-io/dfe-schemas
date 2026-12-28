@@ -32,7 +32,7 @@ A whole org shares one pinned ClickHouse user, and a BI page fires several queri
 
 `query_reader`: The restricted reader the platform HyperDX connection and the KEDA shim use, with the introspection grants the ClickHouse dashboards query.
 
-`hunt_runner`: Select and insert on the data database for the `INSERT ... SELECT` it builds from rule text. It reads `system.replicas` for how far behind each replica is. No `url()`, `s3()`, `remote()` or DDL.
+`hunt_runner`: Select and insert on the data database for the `INSERT ... SELECT` it builds from rule text. It reads `system.replicas` on every replica for how far behind each one is, which takes `READ ON REMOTE`. No `url()`, `s3()`, `remote()` or DDL.
 
 `otel_writer`: Insert on the OTel tables, the health scrape and a read of `otel_traces` for the materialised view its inserts fire.
 

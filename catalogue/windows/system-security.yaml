@@ -5,9 +5,9 @@ source: system-security
 display_name: system.security
 description: The security data stream of the Elastic system integration.
 match:
-  field: data_stream.dataset
+  field: winlog.channel
   operator: equals
-  value: system.security
+  value: Security
 schema:
   meta_schema: meta/elastic/ecs
   derived_schema: derived/system/security
@@ -18,6 +18,6 @@ transform:
 catalogue:
   package: system
   data_stream: security
-  intakes: [beats]
+  intakes: [beats, windows_event]
   variants:
     - filebeat.system_security.default

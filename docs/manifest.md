@@ -156,7 +156,7 @@ Per-source tables are not manifest objects either. The manifest is the set a dep
 ## Adding an object
 
 1. Write the definition: a table in exact ClickHouse types under `tables/<area>/<name>.yaml` or a view under `views/<name>.sql`.
-2. Add an entry to `manifest.yaml`, after everything it depends on. It needs `id`, `kind`, `database`, `defines` and `additive`. Add `depends_on` where it has a dependency.
+2. Add an entry to `manifest.yaml`, after everything it depends on. It needs `id`, `kind`, `database`, `defines` and `additive`. Add `depends_on` where it has a dependency. A view, or a table with `reader_grant`, also depends on `role.query_reader`.
 3. Run `make render` and `make test`.
 4. Merge and cut a release so the wheel reaches PyPI. Raise the `dfe-schemas` floor in dfe-engine, relock and release it: the engine image ships the wheel its `uv.lock` pins.
 

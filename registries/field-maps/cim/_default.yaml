@@ -46,6 +46,12 @@ mappings:
 # The steps that rename a Sigma rule's fields to this standard's (docs/registries.md).
 sigma:
   windows:
+    # The same values the ECS map refuses, because both read the transform's records.
+    - refused:
+        Details: [DWORD, QWORD]
+        User: ['\', AUTHORI, AUTORI]
+        SourceIsIpv6: [""]
+        DestinationIsIpv6: [""]
     - splunk_windows
     - splunk_cim
     # splunk_cim puts the data model dataset before each name, and records hold the name alone.

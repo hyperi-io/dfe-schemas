@@ -9,7 +9,12 @@ checkout on the machine. Those pass on clean CI and fail on a developer's box,
 which makes them look like the change under test.
 """
 
+from collections.abc import Iterator
 from pathlib import Path
+
+import pytest
+
+from tests.clickhouse_server import ClickHouse, start_clickhouse, stop_clickhouse
 
 # A directory name here prunes the whole subtree. `site-packages` catches an
 # installed copy of this same package; a leading dot catches venvs, worktrees
@@ -27,3 +32,13 @@ def schema_yaml(root: Path | str) -> list[Path]:
     """Every committed schema YAML under ``root``, nothing borrowed."""
     root = Path(root)
     return sorted(p for p in root.rglob("*.yaml") if not _is_pruned(p, root))
+
+
+@pytest.fixture(scope="session")
+def clickhouse_server() -> Iterator[ClickHouse]:
+    """The run's one ClickHouse, for the modules in the ``clickhouse`` xdist group."""
+    client, name = start_clickhouse()
+    try:
+        yield client
+    finally:
+        stop_clickhouse(name)

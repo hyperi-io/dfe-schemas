@@ -60,7 +60,7 @@ The `<identity>` is `dfe:<password>` from a generated secret, fixed for the life
 
 A deployment's own ClickHouse config sets these:
 
-- `async_insert = 1` and `wait_for_async_insert = 1` on the default profile. This package sets both on the `loader` role's profile and on no other. `async_insert` can't be set on a table, and waiting is what shows the client an insert's error. An `INSERT ... SELECT` is always synchronous.
+- `async_insert = 1` and `wait_for_async_insert = 1` on the default profile. This package sets both on the `loader` role's profile and on no other. A table can set `async_insert = 1` too, and its inserts are then queued even from a session that sets 0. Waiting is what shows the client an insert's error. An `INSERT ... SELECT` is always synchronous.
 - `custom_settings_prefixes` to `SQL_` on the server.
 - `select_from_system_db_requires_grant` and `select_from_information_schema_requires_grant` to true on the server, under `access_control_improvements`.
 

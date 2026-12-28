@@ -123,6 +123,11 @@ def test_only_the_query_log_archive_is_optional(manifest):
     ("declared", "match"),
     [
         pytest.param("    nme: dfe_meta", "'nme', which nothing reads", id="typo"),
+        pytest.param(
+            "    name: dfe_meta\n  - key: meta\n    name: other",
+            "database 'meta': declared twice",
+            id="same-key-twice",
+        ),
         pytest.param("", "one of 'parameter' and 'name'", id="neither"),
         pytest.param(
             "    name: dfe_meta\n    parameter: data_database",

@@ -1,0 +1,50 @@
+base: meta/elastic/ecs
+base_version: "1.0.0"
+current: "1.0.0"
+versions:
+  "1.0.0":
+    date: "2026-12-27"
+    summary: macOS audit and unified log events, the ECS columns detection rules read
+    select:
+    - name: event_category
+    - name: event_type
+    - name: event_outcome
+      cardinality: low
+    - name: log_level
+      cardinality: low
+    - name: event_sequence
+    - name: tags
+      index: exact_match
+    - name: host_name
+    - name: user_name
+    - name: user_id
+    - name: process_real_user_id
+    - name: process_entity_id
+      index: exact_match
+    - name: process_pid
+    - name: process_executable
+    - name: process_name
+      cardinality: low
+    - name: process_command_line
+    - name: process_working_directory
+    - name: process_parent_entity_id
+      index: exact_match
+    - name: process_parent_pid
+    - name: process_parent_executable
+    - name: process_parent_name
+      cardinality: low
+    - name: process_parent_command_line
+    - name: process_code_signature_signing_id
+    - name: process_code_signature_team_id
+    - name: file_path
+    - name: file_name
+    - name: file_directory
+    - name: file_extension
+      cardinality: low
+    - name: message
+    - name: threat_tactic_id
+    - name: threat_tactic_name
+    - name: threat_technique_id
+    - name: threat_technique_name
+    - name: threat_technique_subtechnique_id
+    - name: threat_technique_subtechnique_name

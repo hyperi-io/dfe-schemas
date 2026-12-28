@@ -5,9 +5,93 @@ source: windows-forwarded
 display_name: windows.forwarded
 description: The forwarded data stream of the Elastic windows integration.
 match:
-  field: data_stream.dataset
-  operator: equals
-  value: windows.forwarded
+  any:
+    - all:
+        - { field: winlog.event_id, operator: exists }
+        # Sysmon for Linux writes the same names.
+        - { field: winlog.channel, operator: not_equals, value: Linux-Sysmon/Operational }
+    # The event's XML, which Fluent Bit puts in System and OpenTelemetry in the body. Windows
+    # always writes the namespace, and another program's XML can open with an <Event> too.
+    - all:
+        - any:
+            - { field: System, operator: starts_with, value: "<Event xmlns='http://schemas.microsoft.com/win/" }
+            - { field: System, operator: starts_with, value: '<Event xmlns="http://schemas.microsoft.com/win/' }
+        - field: System
+          operator: includes
+          value: '<Provider Name="Linux-Sysmon"'
+          negate: true
+    - all:
+        - any:
+            - { field: body.System, operator: starts_with, value: "<Event xmlns='http://schemas.microsoft.com/win/" }
+            - { field: body.System, operator: starts_with, value: '<Event xmlns="http://schemas.microsoft.com/win/' }
+        - field: body.System
+          operator: includes
+          value: '<Provider Name="Linux-Sysmon"'
+          negate: true
+    - all:
+        - any:
+            - { field: body, operator: starts_with, value: "<Event xmlns='http://schemas.microsoft.com/win/" }
+            - { field: body, operator: starts_with, value: '<Event xmlns="http://schemas.microsoft.com/win/' }
+        - field: body
+          operator: includes
+          value: '<Provider Name="Linux-Sysmon"'
+          negate: true
+        - { field: attributes.hyperi_dataset, operator: exists, negate: true }
+    - all:
+        - any:
+            - { field: Body, operator: starts_with, value: "<Event xmlns='http://schemas.microsoft.com/win/" }
+            - { field: Body, operator: starts_with, value: '<Event xmlns="http://schemas.microsoft.com/win/' }
+        - field: Body
+          operator: includes
+          value: '<Provider Name="Linux-Sysmon"'
+          negate: true
+        - { field: LogAttributes.hyperi_dataset, operator: exists, negate: true }
+        - { field: LogAttributes, operator: exists }
+    # The names Fluent Bit gives an event it has parsed, then OpenTelemetry's.
+    - all:
+        - { field: EventRecordID, operator: exists }
+        - { field: Channel, operator: exists }
+        - { field: ProviderName, operator: exists }
+    - all:
+        - { field: body.EventRecordID, operator: exists }
+        - { field: body.Channel, operator: exists }
+        - { field: body.ProviderName, operator: exists }
+    - all:
+        - { field: body.record_id, operator: exists }
+        - { field: body.channel, operator: exists }
+        - { field: body.event_id.id, operator: exists }
+    # The same three as JSON text, the receiver's default for OTLP. A quote inside a value is
+    # escaped, so only a real key matches.
+    - all:
+        - { field: Body, operator: starts_with, value: "{" }
+        - { field: Body, operator: includes, value: '"System":"<Event xmlns=' }
+        - { field: LogAttributes, operator: exists }
+    - all:
+        - { field: Body, operator: starts_with, value: "{" }
+        - { field: Body, operator: includes, value: '"EventRecordID":' }
+        - { field: Body, operator: includes, value: '"ProviderName":' }
+        - { field: Body, operator: includes, value: '"Channel":"' }
+        - { field: LogAttributes, operator: exists }
+    - all:
+        - { field: Body, operator: starts_with, value: "{" }
+        - { field: Body, operator: includes, value: '"record_id":' }
+        - { field: Body, operator: includes, value: '"event_id":{' }
+        - { field: Body, operator: includes, value: '"channel":"' }
+        - { field: LogAttributes, operator: exists }
+    # NXLog with CaptureEventXML TRUE, then its own fields, its default.
+    - all:
+        - any:
+            - { field: EventXML, operator: starts_with, value: "<Event xmlns='http://schemas.microsoft.com/win/" }
+            - { field: EventXML, operator: starts_with, value: '<Event xmlns="http://schemas.microsoft.com/win/' }
+        - field: EventXML
+          operator: includes
+          value: '<Provider Name="Linux-Sysmon"'
+          negate: true
+    - all:
+        - { field: SourceModuleType, operator: equals, value: im_msvistalog }
+        - { field: EventID, operator: exists }
+        - { field: SourceName, operator: exists }
+        - { field: Channel, operator: exists }
 schema:
   meta_schema: meta/elastic/ecs
   derived_schema: derived/windows/forwarded
@@ -18,6 +102,6 @@ transform:
 catalogue:
   package: windows
   data_stream: forwarded
-  intakes: [beats]
+  intakes: [beats, windows_event]
   variants:
     - filebeat.windows_forwarded.default

@@ -169,7 +169,7 @@ columns:
 | `columns` | Yes, per version | Complete column snapshot for this version |
 | `profile_exclude` | No, per version | Header columns to drop when composed onto a profile |
 
-`profile_exclude` trims the header for a table that doesn't need all of it. `hunts/results.yaml` uses it to drop `_raw` and `_tags`: a detection row references its source by `matched_uuid` so a second copy of the payload text plus an ngram index over it is storage for nothing. Naming a column the profile doesn't have is a no-op, not an error, because a profile can lack it (`minimal` has no `_raw`).
+`profile_exclude` trims the header for a table that doesn't need all of it. `hunts/results.yaml` uses it to drop `_raw`, `_tags` and `_timestamp_received`: a detection row references its source by `matched_uuid` so a second copy of the payload text plus an ngram index over it is storage for nothing. Naming a column the profile doesn't have is a no-op, not an error, because a profile can lack it (`minimal` has no `_raw`).
 
 ## Column definition reference
 

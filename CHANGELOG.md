@@ -3,6 +3,12 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.2.37](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.36...v0.2.37) (2026-12-28)
+
+### What's Changed
+* fix(schemas): add schemas and route endpoint logs from any shipper by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/167
+* fix(schemas): leave the received time out of the detections table by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/168
+
 ## [0.2.36](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.35...v0.2.36) (2026-12-26)
 
 ### What's Changed

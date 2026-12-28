@@ -183,7 +183,7 @@ def _check_topics(policy: TopicPolicy, *, topic_keys: tuple[str, ...]) -> None:
     """Reject a topic Kafka can't create, or one that sets a key nothing reads."""
     where = "topics/kafka.yaml"
     reject_unread_keys(policy.tiered, ("sections", "config"), what=f"{where} tiered")
-    tiered = dict.fromkeys(policy.tiered.get("sections") or ())
+    tiered: dict[str, None] = dict.fromkeys(policy.tiered.get("sections") or ())
     reject_unread_keys(tiered, _DEFAULTS, what=f"{where} tiered.sections")
     reject_unread_keys(policy.bootstrap, _BOOTSTRAP_DEFAULTS, what=f"{where} bootstrap")
     taken: set[str] = set()

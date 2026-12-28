@@ -5,9 +5,9 @@ source: windows-sysmon-operational
 display_name: windows.sysmon_operational
 description: The sysmon_operational data stream of the Elastic windows integration.
 match:
-  field: data_stream.dataset
+  field: winlog.channel
   operator: equals
-  value: windows.sysmon_operational
+  value: Microsoft-Windows-Sysmon/Operational
 schema:
   meta_schema: meta/elastic/ecs
   derived_schema: derived/windows/sysmon_operational
@@ -18,6 +18,6 @@ transform:
 catalogue:
   package: windows
   data_stream: sysmon_operational
-  intakes: [beats]
+  intakes: [beats, windows_event]
   variants:
     - filebeat.windows_sysmon_operational.default

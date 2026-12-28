@@ -27,11 +27,10 @@ mappings:
 sigma:
   # A log_sources step says which events each Sigma log source means, in ECS's names.
   windows:
-    # The transform stores a DWORD as decimal, splits DOMAIN\user and drops the IsIpv6 fields.
+    # The transform stores a DWORD as decimal, splits User's DOMAIN\user and drops the IsIpv6 fields.
     - refused:
         Details: [DWORD, QWORD]
-        User: &account ['\', AUTHORI, AUTORI]
-        ParentUser: *account
+        User: ['\', AUTHORI, AUTORI]
         SourceIsIpv6: [""]
         DestinationIsIpv6: [""]
     # It writes Signed as trusted, under dll for an image load.

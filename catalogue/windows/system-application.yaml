@@ -5,15 +5,15 @@ source: system-application
 display_name: system.application
 description: The application data stream of the Elastic system integration.
 match:
-  field: data_stream.dataset
+  field: winlog.channel
   operator: equals
-  value: system.application
+  value: Application
 transform:
   engine: elastic
   variant: filebeat.system_application.default
 catalogue:
   package: system
   data_stream: application
-  intakes: [beats]
+  intakes: [beats, windows_event]
   variants:
     - filebeat.system_application.default

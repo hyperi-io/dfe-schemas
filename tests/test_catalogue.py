@@ -40,7 +40,16 @@ TOP_LEVEL_KEYS = (
     "catalogue",
 )
 
-CATALOGUE_KEYS = ("package", "data_stream", "intakes", "framing", "beats", "variants", "detect")
+CATALOGUE_KEYS = (
+    "package",
+    "data_stream",
+    "datasets",
+    "intakes",
+    "framing",
+    "beats",
+    "variants",
+    "detect",
+)
 
 DETECT_KEYS = ("order", "markers")
 
@@ -52,14 +61,24 @@ MARKER_KEYS = ("priority", "verify", "note", *MARKER_KINDS)
 # dfe-transform-elastic holds a line's all-of matches in one byte of bits.
 MAX_ALL_LITERALS = 8
 
-INTAKES = ("beats", "receiver", "fetcher")
+# hyperi-agent's records name their dataset in `_tags`.
+AGENT_INTAKE = "hyperi_agent"
+
+# These senders name no dataset, so the body's match is on the fields they do send.
+EDGE_INTAKES = ("edge_integration_linux", "edge_integration_macos")
+
+# A Windows event from dfe-receiver's own listener, Fluent Bit, NXLog or an OpenTelemetry Collector.
+WINDOWS_INTAKE = "windows_event"
+
+INTAKES = ("beats", "receiver", "fetcher", AGENT_INTAKE, *EDGE_INTAKES, WINDOWS_INTAKE)
 
 FRAMINGS = ("line", "body")
 
 # A source arrives by the first of these it lists, and its body carries that origin.
-DEFAULT_ORIGIN_ORDER = ("fetcher", "receiver", "beats")
+DEFAULT_ORIGIN_ORDER = ("fetcher", "receiver", "beats", AGENT_INTAKE)
 
-# The record fields a beats and a receiver match test: Beats stamps the integration's dataset, a pushed sender stamps the source name.
+# The record fields a match tests: Beats and hyperi-agent stamp the dataset, a pushed sender stamps the source name.
+AGENT_DATASET_FIELD = "_tags.hyperi.dataset"
 BEATS_DATASET_FIELD = "data_stream.dataset"
 SOURCE_LABEL_FIELD = "_source"
 
@@ -99,6 +118,15 @@ _SHIPPER_ONLY = {
     "match.value": "acme-log",
 }
 
+_EDGE_MATCH = {
+    "all": [
+        {"field": "appname", "operator": "equals", "value": "acme-audit"},
+        {"field": "facility", "operator": "equals", "value": "local6"},
+    ]
+}
+
+_WINDOWS_MATCH = {"field": "winlog.channel", "operator": "equals", "value": "Acme/Operational"}
+
 _CEF = {"priority": 60, "cef": {"vendor": "Acme", "product": "Widget"}}
 
 _LINE = {"priority": 50, "any": ["acme: "]}
@@ -128,6 +156,28 @@ WELL_FORMED_CASES = [
         id="receiver",
     ),
     pytest.param({**_FETCHER_ORIGIN, "catalogue.intakes": ["beats", "fetcher"]}, id="fetcher"),
+    pytest.param({"catalogue.intakes": ["beats", "hyperi_agent"]}, id="beats-and-an-agent"),
+    pytest.param(
+        {"catalogue.intakes": ["hyperi_agent"], "match.field": AGENT_DATASET_FIELD},
+        id="hyperi-agent-alone",
+    ),
+    pytest.param(
+        {"catalogue.intakes": ["edge_integration_macos", "hyperi_agent"], "match": _EDGE_MATCH},
+        id="edge-integration-on-the-fields-it-sends",
+    ),
+    pytest.param(
+        {"catalogue.intakes": ["beats", "windows_event"], "match": _WINDOWS_MATCH},
+        id="windows-event-beside-beats",
+    ),
+    pytest.param(
+        {
+            "catalogue.intakes": ["hyperi_agent"],
+            "catalogue.datasets": ["acme.audit", "acme.log"],
+            "match.field": AGENT_DATASET_FIELD,
+            "match.value": "acme.audit",
+        },
+        id="one-source-for-two-datasets",
+    ),
     pytest.param(
         {**_SHIPPER_ONLY, "match.field": "@acme.event.kind", "match.value": "acme_log"},
         id="receiver-only-on-a-shipper-field",
@@ -186,6 +236,40 @@ MALFORMED_CASES = [
         id="beats-match-on-another-dataset",
     ),
     pytest.param(
+        {"catalogue.intakes": ["hyperi_agent"]},
+        "default origin is 'hyperi_agent'",
+        id="agent-match-on-the-beats-field",
+    ),
+    pytest.param(
+        {"catalogue.intakes": ["beats", "windows_event"], "match": None},
+        "carries a match",
+        id="windows-event-without-a-match",
+    ),
+    pytest.param(
+        {
+            "catalogue.intakes": ["beats", "windows_event"],
+            "match": _WINDOWS_MATCH,
+            "fetcher": _FETCHER,
+        },
+        "exactly when fetcher is an intake",
+        id="windows-event-with-a-stray-fetcher",
+    ),
+    pytest.param(
+        {"catalogue.intakes": ["receiver", "windows_event"], "match": _WINDOWS_MATCH},
+        "no intake beside it but beats or hyperi_agent",
+        id="windows-event-beside-receiver",
+    ),
+    pytest.param(
+        {"catalogue.intakes": ["edge_integration_macos"], "match": None},
+        "carries a match",
+        id="edge-integration-without-a-match",
+    ),
+    pytest.param(
+        {"catalogue.intakes": ["beats", "edge_integration_macos"], "match": _EDGE_MATCH},
+        "no intake beside it but hyperi_agent",
+        id="edge-integration-beside-beats",
+    ),
+    pytest.param(
         {"catalogue.intakes": ["beats", "receiver"], "match.field": SOURCE_LABEL_FIELD},
         "default origin is 'receiver'",
         id="receiver-match-on-the-dataset-not-the-source",
@@ -226,6 +310,16 @@ MALFORMED_CASES = [
         "unknown catalogue keys",
         id="unknown-catalogue-key",
     ),
+    pytest.param(
+        {"catalogue.dataset": "acme.log", "catalogue.datasets": ["acme.log"]},
+        "unknown catalogue keys ['dataset']",
+        id="a-dataset-beside-datasets",
+    ),
+    pytest.param({"catalogue.datasets": []}, "catalogue.datasets", id="no-datasets"),
+    pytest.param(
+        {"catalogue.datasets": "acme.log"}, "catalogue.datasets", id="datasets-as-a-string"
+    ),
+    pytest.param({"catalogue.datasets": [""]}, "catalogue.datasets", id="an-empty-dataset"),
     pytest.param({"catalogue.package": ""}, "catalogue.package", id="empty-package"),
     pytest.param(
         {"catalogue.data_stream": 7}, "catalogue.data_stream", id="data-stream-not-a-string"
@@ -495,24 +589,43 @@ def _shipper_match_violations(*, doc: dict) -> list[str]:
     return found
 
 
+def _own_match_violations(*, doc: dict, intakes: list[str]) -> list[str]:
+    """Why a body whose match dfe-engine keeps as written has a stray intake or no match.
+
+    dfe-engine replaces that match for any other intake, so few can sit beside it.
+    """
+    found = []
+    if {*EDGE_INTAKES} & {*intakes} and not {*intakes} <= {AGENT_INTAKE, *EDGE_INTAKES}:
+        found.append("an edge integration takes no intake beside it but hyperi_agent")
+    windows = {"beats", AGENT_INTAKE, WINDOWS_INTAKE}
+    if WINDOWS_INTAKE in intakes and not {*intakes} <= windows:
+        found.append(f"{WINDOWS_INTAKE} takes no intake beside it but beats or hyperi_agent")
+    if not doc.get("match"):
+        found.append("a body with no dataset intake carries a match on the fields sent")
+    return found
+
+
 def _origin_violations(*, block: dict, doc: dict, intakes: list[str]) -> list[str]:
     """Why the body's origin is not the one its preferred listed intake derives."""
-    default = next(intake for intake in DEFAULT_ORIGIN_ORDER if intake in intakes)
     found = []
     if ("fetcher" in intakes) != ("fetcher" in doc):
         found.append("the body carries fetcher exactly when fetcher is an intake")
     # dfe-engine refuses a fetcher source on its own topic with no schema.
     if ("fetcher" in intakes) and (not (doc.get("schema"))):
         found.append("fetcher is an intake only when the body has schema")
+    if {*EDGE_INTAKES, WINDOWS_INTAKE} & {*intakes}:
+        return found + _own_match_violations(doc=doc, intakes=intakes)
+    default = next(intake for intake in DEFAULT_ORIGIN_ORDER if intake in intakes)
     if default == "fetcher":
         if ("match" in doc) or (not (doc.get("fetcher"))):
             found.append(f"default origin is {default!r}, so the body carries fetcher and no match")
         return found
     if default == "receiver" and intakes == ["receiver"]:
         return found + _shipper_match_violations(doc=doc)
-    if default == "beats":
-        field = BEATS_DATASET_FIELD
-        value = f"{block.get('package')}.{block.get('data_stream')}"
+    if default in ("beats", AGENT_INTAKE):
+        field = BEATS_DATASET_FIELD if default == "beats" else AGENT_DATASET_FIELD
+        # The body's match is one test, on the first dataset where the block lists some.
+        value = (block.get("datasets") or [f"{block.get('package')}.{block.get('data_stream')}"])[0]
     else:
         field = SOURCE_LABEL_FIELD
         value = doc.get("source")
@@ -550,6 +663,13 @@ def _shape_violations(*, block: dict, doc: dict) -> list[str]:
         value = block.get(key)
         if not (isinstance(value, str)) or not (value):
             found.append(f"catalogue.{key} {value!r} must be a non-empty string")
+    datasets = block.get("datasets", ["unset"])
+    if (
+        not isinstance(datasets, list)
+        or not datasets
+        or not all(isinstance(dataset, str) and dataset for dataset in datasets)
+    ):
+        found.append(f"catalogue.datasets {datasets!r} must be a non-empty list of strings")
     beats = block.get("beats", {})
     beats_is_text = isinstance(beats, dict) and all(
         isinstance(name, str) and isinstance(text, str) for name, text in beats.items()

@@ -6,16 +6,11 @@
 #  License:      BUSL-1.1
 #  Copyright:    (c) 2026 HYPERI PTY LIMITED
 
-"""ClickHouse renamed every text-index tokenizer, and a stale name is fatal.
+"""A retired text-index tokenizer name is fatal.
 
-The rename landed as a backward-incompatible change: `default` became
-`splitByNonAlpha`, `ngram` became `ngrams`, `split` became `splitByString` and
-`no_op` became `array`. A retired name does not degrade -- the server refuses
-the CREATE with `Unknown tokenizer`, so the table never exists and the source
-that needed it never lands a row.
-
-This asserts the names rather than the rendering, because only the server reads
-a tokenizer and rejects a name it doesn't have.
+The server refuses the CREATE with ``Unknown tokenizer``, so the table never
+exists and the source that needed it never lands a row. ``RETIRED`` maps each
+old name to its replacement.
 """
 
 import re

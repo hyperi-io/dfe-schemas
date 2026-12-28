@@ -1,0 +1,148 @@
+current: "1.0.0"
+resource_type: core
+versions:
+  "1.0.0":
+    date: "2026-12-27"
+    type: model
+    summary: Linux audit fields ECS has no name for, and the columns a batch is sorted by
+    columns:
+    - name: data_stream_dataset
+      type: string
+      attribute: [not_null]
+      order: 0
+      cardinality: low
+      expr: '@source: data_stream.dataset'
+      comment: Kind of log
+      _field_type: base
+    - name: event_code
+      type: string
+      attribute: [not_null]
+      order: 0
+      cardinality: low
+      expr: '@source: event.code'
+      comment: Sysmon event id
+      _field_type: base
+    - name: auditd_log_record_type
+      type: string
+      attribute: [not_null]
+      order: 0
+      cardinality: low
+      expr: '@source: auditd.log.record_type'
+      comment: Audit record type
+      _field_type: base
+    - name: auditd_log_record_types
+      type: string
+      ch_override: Array(LowCardinality(String))
+      codec: ZSTD(1)
+      expr: '@source: auditd.log.record_types'
+      comment: Every record type in the event, one unless the agent joined the records
+      _field_type: base
+    - name: auditd_log_sequence
+      type: integer
+      cardinality: unknown
+      expr: '@source: auditd.log.sequence'
+      comment: Number the records of one audit event share
+      _field_type: base
+    - name: auditd_log_SYSCALL
+      type: string
+      cardinality: low
+      expr: '@source: auditd.log.SYSCALL'
+      comment: System call
+      _field_type: base
+    - name: auditd_log_key
+      type: string
+      cardinality: low
+      expr: '@source: auditd.log.key'
+      comment: Audit rule that matched
+      _field_type: base
+    - name: auditd_log_names
+      type: string
+      ch_override: Array(String)
+      codec: ZSTD(1)
+      expr: '@source: auditd.log.names'
+      comment: Every file the event names, one unless the agent joined the records
+      _field_type: base
+    - name: auditd_log_nametype
+      type: string
+      cardinality: low
+      expr: '@source: auditd.log.nametype'
+      comment: What the call did to the file
+      _field_type: base
+    - name: auditd_log_unit
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.unit'
+      comment: Service unit
+      _field_type: base
+    - name: auditd_log_proctitle
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.proctitle'
+      comment: Command line of a PROCTITLE record
+      _field_type: base
+    - name: auditd_log_saddr
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.saddr'
+      comment: Socket address as hex
+      _field_type: base
+    - name: auditd_log_uid
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.uid'
+      comment: User id a record gives beside the audit user
+      _field_type: base
+    - name: auditd_log_a0
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.a0'
+      comment: Argument 0 of a system call
+      _field_type: base
+    - name: auditd_log_a1
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.a1'
+      comment: Argument 1 of a system call
+      _field_type: base
+    - name: auditd_log_a2
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.a2'
+      comment: Argument 2 of a system call
+      _field_type: base
+    - name: auditd_log_a3
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.a3'
+      comment: Argument 3 of a system call
+      _field_type: base
+    - name: auditd_log_a4
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.a4'
+      comment: Argument 4 of a system call
+      _field_type: base
+    - name: auditd_log_a5
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.a5'
+      comment: Argument 5 of a system call
+      _field_type: base
+    - name: auditd_log_a6
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.a6'
+      comment: Argument 6 of a system call
+      _field_type: base
+    - name: auditd_log_a7
+      type: string
+      cardinality: unknown
+      expr: '@source: auditd.log.a7'
+      comment: Argument 7 of a system call
+      _field_type: base
+    - name: winlog_event_data_LogonId
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.LogonId'
+      comment: Login session of a Sysmon process
+      _field_type: base

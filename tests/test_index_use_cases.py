@@ -32,6 +32,7 @@ EXPECTED = {
     "range": ["INDEX `idx_c` `c` TYPE minmax GRANULARITY 4"],
     "word_search": ["INDEX `idx_c` `c` TYPE text(tokenizer=splitByNonAlpha) GRANULARITY 1"],
     "substring_search": ["INDEX `idx_c` `c` TYPE text(tokenizer=ngrams(3)) GRANULARITY 1"],
+    "caseless_search": ["INDEX `idx_c` lower(`c`) TYPE text(tokenizer=ngrams(3)) GRANULARITY 1"],
     "key_search": [
         "INDEX `idx_c_key` mapKeys(`c`) TYPE text(tokenizer=array) GRANULARITY 1",
         "INDEX `idx_c_value` mapValues(`c`) TYPE text(tokenizer=array) GRANULARITY 1",

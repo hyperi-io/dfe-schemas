@@ -1,10 +1,71 @@
 # The Kafka bootstrap topic set and the naming rule.
 # docs/topics.md explains each block.
 
-current: "1.1.1"
+current: "1.1.2"
 resource_type: core
 
 versions:
+  "1.1.2":
+    date: "2026-12-27"
+    type: revision
+    summary: "A compacted state kind, and dfe-receiver's Windows bookmark topic as the first of it"
+
+    naming:
+      # The topic a source's records arrive on, before any transform.
+      land_suffix: "_land"
+      # The topic a source's transform writes, and the loader then reads.
+      load_suffix: "_load"
+      # The _source label of the platform's landing table.
+      default_landing_label: "main"
+
+    defaults:
+      # Must match the broker's message.max.bytes and replica.fetch.max.bytes.
+      max_message_bytes: 16777216
+      landing:
+        partitions: 12
+        replication_factor: 3
+        # How long a consumer may be down before events are lost.
+        retention_hours: 24
+      dlq:
+        # Read by a person, not a consumer group.
+        partitions: 1
+        replication_factor: 3
+        # A dead-lettered record exists nowhere else once its offset is committed.
+        retention_hours: 168
+      state:
+        # An app's replicas must all read its state in one order.
+        partitions: 1
+        replication_factor: 3
+        # The newest record of each key is an app's state, so none may age out.
+        cleanup_policy: compact
+        # Kafka never compacts the segment it is writing, so a small one keeps a restart's read short.
+        segment_bytes: 67108864
+
+    # Rendered where kafka_tiered_storage is on, absent otherwise (docs/topics.md).
+    tiered:
+      # A DLQ is small and read by a person, so it stays local.
+      sections:
+        - landing
+      config:
+        remote.storage.enable: "true"
+
+    bootstrap:
+      # dfe-loader treats finding no *_land topic as fatal.
+      landing:
+        - name: main_land
+      # One per fleet app, one shared by dfe-transform-vrl and dfe-transform-vector.
+      dlq:
+        - name: dfe_receiver_dlq
+        - name: dfe_loader_dlq
+        - name: dfe_archiver_dlq
+        - name: dfe_fetcher_dlq
+        - name: dfe_transform_dlq
+
+    # dfe-engine creates one when the feature that keeps its state there is on.
+    # Named dfe_<app>_<purpose>, which no source's topic can be.
+    state:
+      - name: dfe_receiver_wec_bookmarks
+
   "1.1.1":
     date: "2026-12-24"
     type: revision

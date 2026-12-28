@@ -2,9 +2,9 @@
 
 Defines the core ClickHouse objects and Kafka bootstrap topics a DFE deployment creates.
 
-[![PyPI](https://img.shields.io/pypi/v/dfe-schemas?logo=pypi)](https://pypi.org/project/dfe-schemas/)
-[![License](https://img.shields.io/badge/license-BUSL--1.1-blue)](LICENSE)
-[![Python Version](https://img.shields.io/python/required-version-toml?tomlFilePath=https://raw.githubusercontent.com/hyperi-io/dfe-schemas/main/pyproject.toml)](pyproject.toml)
+<!-- BADGES:START -->
+[![CI](https://github.com/hyperi-io/dfe-schemas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hyperi-io/dfe-schemas/actions/workflows/ci.yml) [![Version](https://img.shields.io/pypi/v/dfe-schemas)](https://pypi.org/project/dfe-schemas) [![Licence](https://img.shields.io/badge/license-BUSL--1.1-blue)](https://github.com/hyperi-io/dfe-schemas/blob/main/LICENSE) [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https://raw.githubusercontent.com/hyperi-io/dfe-schemas/main/pyproject.toml)](https://github.com/hyperi-io/dfe-schemas/blob/main/pyproject.toml)
+<!-- BADGES:END -->
 
 ## What it does
 
@@ -42,11 +42,11 @@ From a clone, `make render` renders every object on every platform with nothing 
 
 ## Configuration
 
-The package reads its shipped trees by default. `load_manifest`, `load_profile` and the other readers take a `root` for another tree.
+The package reads its shipped trees by default. `load_manifest`, `load_profile`, `load_topic_policy` and `load_compat_profile` take a `root` for another tree.
 
 `DFE_ENGINE_SCHEMAS_DIR` is a dfe-engine setting that points the engine at a directory you supply. A partial tree overrides the common-header profiles and registries it holds. A whole tree (`common-header/` and `manifest.yaml`) replaces the shipped one.
 
-The wheel's semver is the one version this package has. dfe-infra's `versions.yaml` records it per stack and dfe-engine pins it as a floor.
+The wheel's semver is the one version this package has. dfe-infra's `versions.yaml` records it per stack. dfe-engine declares a range in `pyproject.toml` and its `uv.lock` pins the version.
 
 ## Adding a table
 

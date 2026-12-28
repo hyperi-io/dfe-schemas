@@ -5,9 +5,9 @@ source: windows-powershell
 display_name: windows.powershell
 description: The powershell data stream of the Elastic windows integration.
 match:
-  field: data_stream.dataset
+  field: winlog.channel
   operator: equals
-  value: windows.powershell
+  value: Windows PowerShell
 schema:
   meta_schema: meta/elastic/ecs
   derived_schema: derived/windows/powershell
@@ -18,6 +18,6 @@ transform:
 catalogue:
   package: windows
   data_stream: powershell
-  intakes: [beats]
+  intakes: [beats, windows_event]
   variants:
     - filebeat.windows_powershell.default

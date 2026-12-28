@@ -1,0 +1,98 @@
+base: meta/elastic/ecs
+base_version: "1.0.0"
+current: "1.0.0"
+versions:
+  "1.0.0":
+    date: "2026-12-26"
+    summary: Windows event log events, the ECS columns detection rules read
+    select:
+    - name: event_action
+      cardinality: low
+    - name: event_outcome
+      cardinality: low
+    - name: tags
+      index: exact_match
+    - name: host_name
+    - name: host_id
+    - name: user_domain
+    - name: user_name
+    - name: process_entity_id
+      index: exact_match
+    - name: process_pid
+    - name: process_name
+      cardinality: low
+    - name: process_command_line
+    - name: process_working_directory
+    - name: process_pe_original_file_name
+      cardinality: low
+    - name: process_pe_description
+      cardinality: low
+    - name: process_pe_product
+      cardinality: low
+    - name: process_pe_company
+      cardinality: low
+    - name: process_pe_file_version
+      cardinality: low
+    - name: process_pe_imphash
+      cardinality: low
+    - name: process_hash_md5
+      index: exact_match
+    - name: process_hash_sha1
+      index: exact_match
+    - name: process_hash_sha256
+      index: exact_match
+    - name: process_parent_entity_id
+      index: exact_match
+    - name: process_parent_pid
+    - name: process_parent_executable
+    - name: process_parent_name
+      cardinality: low
+    - name: process_parent_command_line
+    - name: file_path
+    - name: file_name
+    - name: file_hash_md5
+      index: exact_match
+    - name: file_hash_sha1
+      index: exact_match
+    - name: file_hash_sha256
+      index: exact_match
+    - name: file_pe_imphash
+      cardinality: low
+    - name: file_pe_original_file_name
+      cardinality: low
+    - name: file_pe_description
+      cardinality: low
+    - name: file_pe_product
+      cardinality: low
+    - name: file_pe_company
+      cardinality: low
+    - name: file_code_signature_status
+      cardinality: low
+    - name: file_code_signature_subject_name
+      cardinality: low
+    - name: registry_path
+    - name: registry_data_strings
+    - name: registry_data_type
+      cardinality: low
+    - name: network_direction
+      cardinality: low
+    - name: network_transport
+      cardinality: low
+    - name: network_protocol
+      cardinality: low
+    - name: source_domain
+    - name: destination_ip
+      index: exact_match
+    - name: destination_port
+    - name: destination_domain
+    - name: dns_question_name
+    - name: service_name
+    - name: process_title
+      cardinality: low
+    - name: event_sequence
+    - name: threat_tactic_id
+    - name: threat_tactic_name
+    - name: threat_technique_id
+    - name: threat_technique_name
+    - name: threat_technique_subtechnique_id
+    - name: threat_technique_subtechnique_name

@@ -4,9 +4,54 @@
 # These define the lean output for scheduled detection rules:
 # matched record UUID + rule metadata.
 
-current: "1.0.1"
+current: "1.1.0"
 
 versions:
+  "1.1.0":
+    date: "2026-12-27"
+    type: addition
+    summary: "The author and tags of the rule, so a match can credit who wrote it"
+    profile_exclude: [_raw, _tags]
+    columns:
+      - name: matched_uuid
+        type: uuid
+        comment: "UUID of the matching source record"
+
+      - name: rule_id
+        type: string
+        attribute: [lowcardinality]
+        comment: "Rule identifier"
+
+      - name: rule_name
+        type: string
+        attribute: [lowcardinality]
+        comment: "Human-readable rule name"
+
+      - name: source_table
+        type: string
+        attribute: [lowcardinality]
+        comment: "Source table that was scanned"
+
+      - name: hunt_name
+        type: string
+        attribute: [lowcardinality]
+        comment: "Parent hunt name"
+
+      - name: severity
+        type: string
+        attribute: [lowcardinality]
+        comment: "Detection severity"
+
+      - name: rule_author
+        type: string
+        attribute: [lowcardinality]
+        comment: "Who wrote the rule, empty where its file does not say"
+
+      - name: rule_tags
+        type: string
+        ch_override: "Array(String)"
+        comment: "The rule's tags, such as attack.t1059"
+
   "1.0.1":
     date: "2026-08-05"
     type: revision

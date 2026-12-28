@@ -5,15 +5,15 @@ source: system-system
 display_name: system.system
 description: The system data stream of the Elastic system integration.
 match:
-  field: data_stream.dataset
+  field: winlog.channel
   operator: equals
-  value: system.system
+  value: System
 transform:
   engine: elastic
   variant: filebeat.system_system.default
 catalogue:
   package: system
   data_stream: system
-  intakes: [beats]
+  intakes: [beats, windows_event]
   variants:
     - filebeat.system_system.default

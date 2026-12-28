@@ -167,7 +167,11 @@ def _log_source_faults(entry: Mapping) -> list[str]:
             values = value if isinstance(value, list) else [value]
             if not _TARGET.fullmatch(field) or not values:
                 faults.append(f"{field}: {value!r}")
-            faults += [f"{field}: {v!r}" for v in values if not isinstance(v, str | int)]
+            faults += [
+                f"{field}: {v!r}"
+                for v in values
+                if isinstance(v, bool) or not isinstance(v, str | int)
+            ]
     return faults
 
 
@@ -212,6 +216,7 @@ def test_a_sigma_block_names_its_products_and_well_formed_steps(standard: str):
         {"log_sources": [{"category": "x", "where": [{"event.code": []}]}]},
         {"log_sources": [{"category": "x", "where": [{"event.code": {"a": 1}}]}]},
         {"log_sources": [{"category": "x", "wher": []}]},
+        {"log_sources": [{"category": "x", "where": [{"Initiated": True}]}]},
     ],
 )
 def test_a_malformed_sigma_step_is_reported(step: object):
@@ -261,10 +266,10 @@ def test_an_auditd_rename_lands_on_a_field_of_the_shipped_auditd_source():
     assert fields["uid"] == ["user.id", "auditd.log.uid"]
 
 
-def _splunk_cim_names() -> dict[str, str]:
-    """Return each Sigma field `splunk_cim` renames and the name it writes, dataset first."""
+def _splunk_cim_names() -> set[tuple[str, str]]:
+    """Return each Sigma field `splunk_cim` renames with each name it writes, dataset first."""
     return {
-        field: target
+        (field, target)
         for item in splunk_cim_data_model().items
         if isinstance(item.transformation, FieldMappingTransformation)
         for field, targets in item.transformation.mapping.items()
@@ -275,7 +280,7 @@ def _splunk_cim_names() -> dict[str, str]:
 @pytest.mark.parametrize("product", sorted(_PRODUCTS["cim"]))
 def test_a_cim_rule_reads_the_name_splunk_cim_puts_the_dataset_before(product):
     *_, pipeline, strip = read_yaml(FIELD_MAPS / "cim" / "_default.yaml")["sigma"][product]
-    datasets = {f"{name.partition('.')[0]}." for name in _splunk_cim_names().values()}
+    datasets = {f"{name.partition('.')[0]}." for _, name in _splunk_cim_names()}
 
     assert pipeline == "splunk_cim"
     assert strip == {"prefixes": dict.fromkeys(datasets, "")}
@@ -285,11 +290,11 @@ def test_a_cim_name_reads_the_column_the_sigma_map_gives_its_field():
     cim, sigma = (
         read_yaml(FIELD_MAPS / name / "_default.yaml")["mappings"] for name in ("cim", "sigma")
     )
-    named = {field: name.partition(".")[2] for field, name in _splunk_cim_names().items()}
+    named = {(field, name.partition(".")[2]) for field, name in _splunk_cim_names()}
 
     # ECS has no integrity level, and its own transaction_id is another number.
-    assert set(named.values()) - cim.keys() == {"process_integrity_level", "transaction_id"}
-    differ = {f for f, n in named.items() if n in cim and f in sigma and cim[n] != sigma[f]}
+    assert {n for _, n in named} - cim.keys() == {"process_integrity_level", "transaction_id"}
+    differ = {f for f, n in named if n in cim and f in sigma and cim[n] != sigma[f]}
     # CIM keeps a URL's path apart, and puts host names and addresses alike under `src`.
     assert differ == {"c-uri-stem", "src_ip"}
 
@@ -362,3 +367,43 @@ def test_a_process_rule_reads_sysmon_1_and_security_4688_alone():
         {"winlog.channel": sysmon, "event.code": 1},
         {"winlog.channel": "Security", "event.code": 4688},
     ]
+
+
+def test_both_maps_refuse_the_same_windows_values():
+    refused = [
+        read_yaml(FIELD_MAPS / name / "_default.yaml")["sigma"]["windows"][0]["refused"]
+        for name in ("cim", "ecs")
+    ]
+    assert refused[0] == refused[1]
+
+
+def test_both_windows_log_source_tables_say_the_same():
+    renames = {
+        "Channel": "winlog.channel",
+        "EventID": "event.code",
+        "EventType": "winlog.event_data.EventType",
+    }
+    sigma = {
+        key: [{renames.get(f, f): v for f, v in tests.items()} for tests in where]
+        for key, where in _log_sources("sigma", "windows").items()
+    }
+    assert sigma == _log_sources("ecs", "windows")
+
+
+@pytest.mark.parametrize("product", ["kubernetes", "linux", "macos", "zeek"])
+def test_a_log_source_names_a_dataset_the_catalogue_ships(product: str):
+    shipped = set()
+    for path in (ROOT / "catalogue").rglob("*.yaml"):
+        block = read_yaml(path)["catalogue"]
+        default = f"{block.get('package')}.{block.get('data_stream')}"
+        shipped.update(block.get("datasets") or [default])
+    named = {
+        value
+        for where in _log_sources("ecs", product).values()
+        for tests in where
+        for field, values in tests.items()
+        if field.endswith(".dataset")
+        for value in _listed(values)
+    }
+    # zeek.conn follows Zeek's own name for that log, conn.log.
+    assert named <= shipped | {"zeek.conn"}

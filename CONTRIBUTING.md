@@ -20,13 +20,13 @@ package version - see [docs/meta-schema.md](docs/meta-schema.md).
 
 ### What this is
 
-The schema and DDL source of truth for the DFE suite: the core tables, views, TTLs, ClickHouse roles, grants and Kafka bootstrap topics. The renderer here also builds each source's table. It ships as the PyPI package `dfe-schemas`.
+The schema and DDL source of truth for the DFE suite. It holds the core tables, views, TTLs, ClickHouse roles, grants and Kafka bootstrap topics. The renderer here also builds each source's table. It ships as the PyPI package `dfe-schemas`.
 
-dfe-engine reads the trees out of the installed wheel. `DFE_ENGINE_SCHEMAS_DIR` replaces them with a whole tree or overrides the common-header profiles and registries a partial one holds. The package writes nothing to a database: dfe-engine applies what it renders. The platform probe reads system tables through a client the caller passes.
+dfe-engine reads the trees out of the installed wheel. `DFE_ENGINE_SCHEMAS_DIR` replaces them with a whole tree or overrides the common-header profiles and registries a partial one holds. The package writes nothing to a database. dfe-engine applies what it renders. The platform probe reads system tables through a client the caller passes.
 
 ### Where things live
 
-The wheel holds a copy of `manifest.yaml` and of each definition tree under `dfe_schemas/data/`:
+These paths are at the repo root. The wheel ships `manifest.yaml` and the definition trees under `dfe_schemas/data/`.
 
 | Path | What it holds |
 |------|---------------|
@@ -70,10 +70,7 @@ hyperi-ci check  # the quality gate CI runs
 `make render` needs nothing but this package, and prints the objects it rendered
 by kind for both platforms. Coverage is gated by `fail_under` in `pyproject.toml`.
 
-`make test` also starts ClickHouse in docker for `tests/test_usage_rollup.py`,
-which applies the whole manifest and checks the usage numbers, and for
-`tests/test_index_pruning.py`, which checks each documented query prunes.
-Without docker those tests skip, and in CI they fail instead.
+`make test` also starts ClickHouse in docker for three test files. `tests/test_usage_rollup.py` applies the whole manifest and checks the usage numbers. `tests/test_index_pruning.py` checks each documented query prunes. `tests/test_endpoint_schemas.py` loads rows into the endpoint tables. Without docker those tests skip, and in CI they fail instead.
 
 `make validate` is the only step needing another repo, which is why it runs from
 `validate-schemas.yml` and not `ci.yml`. The reason is under
@@ -81,24 +78,24 @@ Without docker those tests skip, and in CI they fail instead.
 
 ### What tends to bite
 
-The last column says what each mistake costs or which check stops it:
+Each row is a mistake, the fix and what it costs.
 
 | Don't | Do | Why |
 |-------|----|-----|
 | Trust `make render` to mean an index string is valid | Run `tests/test_tokenizers.py` | The renderer takes any tokenizer name. The test has a `VALID` list from `system.tokenizers`: refresh it with the ClickHouse version |
-| Edit a published version entry | Add a new entry, as a complete snapshot | An edit changes what a pinned consumer resolves. `generate_meta_schemas.py` rejects one in a meta schema it generates, `tests/test_topics.py` catches one in `topics/kafka.yaml` and review has to catch the rest |
+| Edit a published version entry | Add a new entry, as a complete snapshot | An edit changes what a pinned consumer resolves. Review is the only check outside generated meta schemas and `topics/kafka.yaml` |
 | Merge a table and expect a deployment to get it | Release the wheel, raise the floor in dfe-engine, relock, release the engine | The engine image ships the wheel its lock pins and nothing reads this repo directly |
-| Wrap an `ORDER BY` key in `Nullable` | Leave it bare or mark it `not_null` | `_sorting_key` rejects a Nullable key rather than dropping it |
+| Wrap an `ORDER BY` key in `Nullable` | Leave it bare or mark it `not_null` | A key built from columns is rejected if Nullable. A raw `order_by` isn't checked |
 | Point `PY` at a bare `python` | Leave it at `uv run python` or name an interpreter with dfe-engine installed | A bare `python` is absent on a stock Linux box |
 
-The invariants below are checks, not conventions. Without each one, the failure looks like success.
+The invariants below are checks, not conventions.
 
 - A duplicate object id is rejected and `make render` rejects two objects that render one name.
-- A dependency that is unknown or declared later is rejected: a view over a table that doesn't exist yet fails on a fresh cluster and succeeds on every re-run.
-- A Nullable `ORDER BY` key is rejected rather than dropped. ClickHouse rejects one unless `allow_nullable_key` is on.
+- A dependency that is unknown or declared later is rejected. A view over a table that doesn't exist yet fails on a fresh cluster and succeeds on every re-run.
+- A Nullable `ORDER BY` key built from columns is rejected rather than dropped. ClickHouse rejects one unless `allow_nullable_key` is on.
 - A TTL over an absent column is rejected, because the table would keep every row forever. `ttl_only_drop_parts` is 1 when every TTL column appears in the partition expression, else 0: it waits for every row in a part to expire, so an unaligned table takes the row-level delete instead.
 - A refreshable materialised view renders `APPEND` and an `EVERY` or `AFTER` schedule, and nothing else. Without `APPEND` each refresh swaps the target for its result and drops every day the source no longer holds. A `SETTINGS all_replicas = 1` would run every refresh on every replica, where the Replicated database hands each one to a single replica.
-- A `${name}` placeholder in a view with no value in `dfe_schemas.usage.SQL_VALUES` is rejected. The names the usage views read can't drift from the ones the engine imports.
+- A `${name}` placeholder in a view with no value in `dfe_schemas.usage.SQL_VALUES` is rejected. A name typed as a literal renders, so `tests/test_usage_render.py` checks the metric names.
 - A role is created before its quota because ClickHouse rejects a quota naming a role that doesn't exist yet. A cluster that already has the role hides the mistake.
 - In a CREATE TABLE the database, table, column and column-derived index names go through `quote_ident`. It rejects a backtick, quote, parenthesis, semicolon, backslash or whitespace, then wraps the name in backticks. A definition's raw clauses go in as written. They are listed under [Design considerations](docs/architecture.md#design-considerations).
 
@@ -110,7 +107,7 @@ Every ClickHouse statement rendered here can run twice. A topic renders a descri
 
 ### Where this sits
 
-The edges below are the ones `dfe-infra/suite.yaml` declares (`dfe-stack suite --producer dfe-schemas`). Nothing in the suite feeds this repo: it declares no inbound edges and the package has one runtime dependency, `ruamel.yaml`.
+The edges below are the ones `dfe-infra/suite.yaml` declares (`dfe-stack suite --producer dfe-schemas`). `suite.yaml` declares no inbound edge, though dfe-transform-elastic's CI opens a PR here when `registries/elastic-variants.yaml` changes. That repo also builds its marker table from the catalogue in the release it pins. The package has one runtime dependency, `ruamel.yaml`.
 
 | Repo | Kind | Mechanism, outbound |
 |------|------|---------------------|

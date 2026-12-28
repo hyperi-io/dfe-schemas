@@ -5,9 +5,9 @@ source: windows-applocker-exe-and-dll
 display_name: windows.applocker_exe_and_dll
 description: The applocker_exe_and_dll data stream of the Elastic windows integration.
 match:
-  field: data_stream.dataset
+  field: winlog.channel
   operator: equals
-  value: windows.applocker_exe_and_dll
+  value: Microsoft-Windows-AppLocker/EXE and DLL
 schema:
   meta_schema: meta/elastic/ecs
   derived_schema: derived/windows/applocker_exe_and_dll
@@ -18,6 +18,6 @@ transform:
 catalogue:
   package: windows
   data_stream: applocker_exe_and_dll
-  intakes: [beats]
+  intakes: [beats, windows_event]
   variants:
     - filebeat.windows_applocker_exe_and_dll.default

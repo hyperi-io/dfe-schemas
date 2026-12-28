@@ -24,12 +24,13 @@ the broker-wide switch on and the topic key absent the broker moves nothing and
 reports nothing, and the first symptom is a full volume.
 """
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from dfe_schemas import schemas_root
-from dfe_schemas.loader import SchemaError, load_version_entry
+from dfe_schemas.loader import SchemaError, load_version_entry, read_yaml, reject_unread_keys
 
 __all__ = [
     "TopicPolicy",
@@ -39,6 +40,20 @@ __all__ = [
 
 TOPICS_REF = "topics/kafka"
 _MS_PER_HOUR = 3_600_000
+_STATE_NAME = re.compile(r"dfe_[a-z0-9]+(_[a-z0-9]+)+")
+_NAMING = ("land_suffix", "load_suffix", "default_landing_label")
+_POLICY_BLOCKS = ("naming", "defaults", "tiered", "bootstrap", "state")
+_TIMED = ("partitions", "replication_factor", "retention_hours")
+_BOOTSTRAP_DEFAULTS = {"landing": _TIMED, "dlq": _TIMED}
+# The keys each kind of topic takes its defaults from.
+_DEFAULTS = {
+    **_BOOTSTRAP_DEFAULTS,
+    "state": ("partitions", "replication_factor", "cleanup_policy", "segment_bytes"),
+}
+# These two published entries never change, so each keeps keys nothing reads.
+_OLD_ENTRIES = ("1.0.0", "1.1.0")
+_OLD_BLOCKS = ("derivation", "permissions")
+_OLD_TOPIC_KEYS = ("app", "kind")
 
 
 @dataclass(frozen=True)
@@ -76,6 +91,7 @@ class TopicPolicy:
     defaults: dict[str, Any]
     tiered: dict[str, Any]
     bootstrap: dict[str, list[dict[str, Any]]]
+    state: list[dict[str, Any]] = field(default_factory=list)
 
     def landing_topic(self, source: str) -> str:  # noqa: V105 - public API
         """The topic a source's records arrive on, before any transform."""
@@ -93,8 +109,8 @@ class TopicPolicy:
         broker_count: int = 1,
         kafka_tiered_storage: bool = False,
     ) -> TopicSpec:
-        """One bootstrap topic, by the section and name the manifest gives it."""
-        entries = self.bootstrap.get(section)
+        """One topic by its section and name: a bootstrap section, or ``state``."""
+        entries = self.state if section == "state" else self.bootstrap.get(section)
         if entries is None:
             raise SchemaError(f"topics/kafka.yaml declares no bootstrap section {section!r}")
         for entry in entries:
@@ -106,7 +122,7 @@ class TopicPolicy:
                     kafka_tiered_storage=kafka_tiered_storage,
                 )
         known = ", ".join(str(entry.get("name")) for entry in entries)
-        raise SchemaError(f"no topic {key!r} in bootstrap.{section}; declared: {known}")
+        raise SchemaError(f"no topic {key!r} in {section}; declared: {known}")
 
     def bootstrap_specs(  # noqa: V105 - public API
         self, *, broker_count: int = 1, kafka_tiered_storage: bool = False
@@ -147,30 +163,98 @@ class TopicPolicy:
     ) -> TopicSpec:
         defaults = self.defaults.get(section) or {}
         replication = min(int(defaults["replication_factor"]), max(broker_count, 1))
-        config = {
-            "max.message.bytes": str(int(self.defaults["max_message_bytes"])),
-            "retention.ms": str(int(defaults["retention_hours"]) * _MS_PER_HOUR),
-        }
+        config = {"max.message.bytes": str(int(self.defaults["max_message_bytes"]))}
+        if section == "state":
+            config["cleanup.policy"] = str(defaults["cleanup_policy"])
+            config["segment.bytes"] = str(int(defaults["segment_bytes"]))
+        else:
+            config["retention.ms"] = str(int(defaults["retention_hours"]) * _MS_PER_HOUR)
         config.update(self._tiered_config(section, kafka_tiered_storage=kafka_tiered_storage))
         return TopicSpec(
             name=str(entry["name"]),
-            partitions=int(entry.get("partitions", defaults["partitions"])),
+            partitions=int((entry if "partitions" in entry else defaults)["partitions"]),
             replication_factor=replication,
             config=config,
             kind=section,
         )
 
 
+def _check_topics(policy: TopicPolicy, *, topic_keys: tuple[str, ...]) -> None:
+    """Reject a topic Kafka can't create, or one that sets a key nothing reads."""
+    where = "topics/kafka.yaml"
+    reject_unread_keys(policy.tiered, ("sections", "config"), what=f"{where} tiered")
+    tiered = dict.fromkeys(policy.tiered.get("sections") or ())
+    reject_unread_keys(tiered, _DEFAULTS, what=f"{where} tiered.sections")
+    reject_unread_keys(policy.bootstrap, _BOOTSTRAP_DEFAULTS, what=f"{where} bootstrap")
+    taken: set[str] = set()
+    for section, keys in _DEFAULTS.items():
+        reject_unread_keys(
+            policy.defaults.get(section) or {}, keys, what=f"{where} defaults.{section}"
+        )
+        entries = policy.state if section == "state" else policy.bootstrap.get(section) or ()
+        for entry in entries:
+            reject_unread_keys(entry, topic_keys, what=f"a {section} topic")
+            name = entry.get("name")
+            if not name or name in taken:
+                raise SchemaError(f"{section} topic {name!r} has no name of its own")
+            taken.add(name)
+            try:
+                spec = policy.spec(section, name, kafka_tiered_storage=True)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise SchemaError(f"{section} topic {name!r} has no usable {exc}") from exc
+            if spec.replication_factor < 1 or spec.partitions < 1:
+                raise SchemaError(
+                    f"{section} topic {name!r} has {spec.partitions} partitions and "
+                    f"replication_factor {spec.replication_factor}, and Kafka needs 1 of each"
+                )
+            if section == "state":
+                _check_state(policy, spec)
+
+
+def _check_state(policy: TopicPolicy, spec: TopicSpec) -> None:
+    """Reject a ``state`` topic Kafka could drop a key from, or a source could take the name of."""
+    suffixes = (policy.land_suffix, policy.load_suffix)
+    if not _STATE_NAME.fullmatch(spec.name) or spec.name.endswith(suffixes):
+        raise SchemaError(f"state topic {spec.name!r} is not a dfe_<app>_<purpose> of its own")
+    # An app's replicas must all read its state in one order.
+    if spec.partitions != 1:
+        raise SchemaError(f"state topic {spec.name!r} has {spec.partitions} partitions, not 1")
+    if int(spec.config["segment.bytes"]) <= 0:
+        raise SchemaError(f"state topic {spec.name!r} has no usable segment_bytes")
+    if lossy := [key for key in spec.config if key.startswith(("retention", "remote."))]:
+        raise SchemaError(f"state topic {spec.name!r} sets {', '.join(lossy)}, which drops state")
+    if (cleanup := spec.config["cleanup.policy"]) != "compact":
+        raise SchemaError(
+            f"state topic {spec.name!r} has cleanup_policy {cleanup!r}, not 'compact'"
+        )
+
+
 def load_topic_policy(*, root: Path | None = None) -> TopicPolicy:
-    """Read the declared topic policy."""
-    base = root or schemas_root()
-    entry = load_version_entry(base / f"{TOPICS_REF}.yaml", require_columns=False)
+    """Read the declared topic policy.
+
+    Raises:
+        SchemaError: The file can't be read, sets a key nothing reads, or declares a topic
+            with a key missing, a count Kafka can't use or state it could lose.
+    """
+    path = (root or schemas_root()) / f"{TOPICS_REF}.yaml"
+    entry = load_version_entry(path, require_columns=False)
+    old = str(read_yaml(path)["current"]) in _OLD_ENTRIES
+    blocks = ("date", "type", "summary", *_POLICY_BLOCKS, *(_OLD_BLOCKS if old else ()))
+    reject_unread_keys(entry, blocks, what="topics/kafka.yaml")
+    defaults = entry.get("defaults") or {}
+    reject_unread_keys(
+        defaults, ("max_message_bytes", *_DEFAULTS), what="topics/kafka.yaml defaults"
+    )
     naming = entry.get("naming") or {}
-    return TopicPolicy(
-        land_suffix=naming["land_suffix"],
-        load_suffix=naming["load_suffix"],
-        default_landing_label=naming["default_landing_label"],
-        defaults=entry.get("defaults") or {},
+    reject_unread_keys(naming, _NAMING, what="topics/kafka.yaml naming")
+    if missing := [key for key in _NAMING if key not in naming]:
+        raise SchemaError(f"topics/kafka.yaml naming has no {', '.join(missing)}")
+    policy = TopicPolicy(
+        **naming,
+        defaults=defaults,
         tiered=entry.get("tiered") or {},
         bootstrap=entry.get("bootstrap") or {},
+        state=entry.get("state") or [],
     )
+    _check_topics(policy, topic_keys=("name", "partitions", *(_OLD_TOPIC_KEYS if old else ())))
+    return policy

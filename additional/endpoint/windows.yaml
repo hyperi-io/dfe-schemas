@@ -1,0 +1,814 @@
+current: "1.0.0"
+resource_type: core
+versions:
+  "1.0.0":
+    date: "2026-12-26"
+    type: model
+    summary: Windows event fields ECS has no name for, or keeps at more than one path
+    columns:
+    - name: log_level
+      type: string
+      cardinality: low
+      expr: '@source: first(log.level/winlog.level)'
+      comment: 'Elasticsearch mapping type: keyword'
+      _field_type: base
+    - name: process_executable
+      type: string
+      cardinality: unknown
+      expr: '@source: first(process.executable/winlog.event_data.ProcessName/winlog.event_data.Application)'
+      comment: 'Elasticsearch mapping type: keyword'
+      _field_type: base
+    - name: source_ip
+      type: ip
+      cardinality: unknown
+      expr: '@source: first(source.ip/winlog.event_data.SourceAddress)'
+      comment: 'Elasticsearch mapping type: ip'
+      _field_type: base
+      use_case: exact_match
+    - name: source_port
+      type: integer
+      cardinality: unknown
+      expr: '@source: first(source.port/winlog.event_data.SourcePort)'
+      comment: 'Elasticsearch mapping type: long'
+      _field_type: base
+    - name: winlog_channel
+      type: string
+      attribute: [not_null]
+      order: 0
+      cardinality: low
+      expr: '@source: winlog.channel'
+      comment: Event log channel
+      _field_type: base
+    - name: event_code
+      type: string
+      attribute: [not_null]
+      order: 0
+      cardinality: low
+      expr: '@source: event.code'
+      comment: Event id
+      _field_type: base
+    - name: winlog_provider_name
+      type: string
+      cardinality: low
+      expr: '@source: winlog.provider_name'
+      comment: Event provider
+      _field_type: base
+    - name: winlog_record_id
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.record_id'
+      comment: Record number in the channel
+      _field_type: base
+    - name: process_parent_user
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.ParentUser'
+      comment: Account of the parent process, domain first
+      _field_type: base
+    - name: winlog_event_data_Signed
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.Signed'
+      comment: Whether the image is signed
+      _field_type: base
+    - name: winlog_event_data_TargetImage
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.TargetImage'
+      comment: Executable of the process acted on
+      _field_type: base
+    - name: winlog_event_data_GrantedAccess
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.GrantedAccess'
+      comment: Access rights granted
+      _field_type: base
+    - name: winlog_event_data_SourceUser
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.SourceUser'
+      comment: Account of the acting process
+      _field_type: base
+    - name: winlog_event_data_TargetUser
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.TargetUser'
+      comment: Account of the process acted on
+      _field_type: base
+    - name: winlog_event_data_StartModule
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.StartModule'
+      comment: Module the remote thread starts in
+      _field_type: base
+    - name: winlog_event_data_StartFunction
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.StartFunction'
+      comment: Function the remote thread starts at
+      _field_type: base
+    - name: winlog_event_data_EventType
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.EventType'
+      comment: Registry, pipe or WMI operation
+      _field_type: base
+    - name: winlog_event_data_State
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.State'
+      comment: Service state of a Sysmon status event
+      _field_type: base
+    - name: winlog_event_data_SubjectDomainName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.SubjectDomainName'
+      comment: Domain of the account that acted
+      _field_type: base
+    - name: winlog_event_data_SubjectUserName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.SubjectUserName'
+      comment: Account that acted
+      _field_type: base
+    - name: winlog_event_data_TargetDomainName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.TargetDomainName'
+      comment: Domain of the account acted on
+      _field_type: base
+    - name: winlog_event_data_TargetUserName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.TargetUserName'
+      comment: Account acted on
+      _field_type: base
+    - name: winlog_event_data_TargetOutboundUserName
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.TargetOutboundUserName'
+      comment: Account used for outbound connections
+      _field_type: base
+    - name: winlog_event_data_AccountName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.AccountName'
+      comment: Account a service runs as or a member of a group
+      _field_type: base
+    - name: winlog_event_data_UserName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.UserName'
+      comment: Account a scheduled task runs as
+      _field_type: base
+    - name: winlog_event_data_SamAccountName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.SamAccountName'
+      comment: Account name before Windows 2000
+      _field_type: base
+    - name: winlog_event_data_LogonType
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.LogonType'
+      comment: Kind of logon
+      _field_type: base
+    - name: winlog_event_data_LogonProcessName
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.LogonProcessName'
+      comment: Logon process
+      _field_type: base
+    - name: winlog_event_data_AuthenticationPackageName
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.AuthenticationPackageName'
+      comment: Package that authenticated the logon
+      _field_type: base
+    - name: winlog_event_data_Workstation
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.Workstation'
+      comment: Computer the logon came from
+      _field_type: base
+    - name: winlog_event_data_Status
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.Status'
+      comment: Result code
+      _field_type: base
+    - name: winlog_event_data_ObjectClass
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.ObjectClass'
+      comment: Class of the directory object
+      _field_type: base
+    - name: winlog_event_data_ObjectType
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.ObjectType'
+      comment: Type of the object
+      _field_type: base
+    - name: winlog_event_data_ObjectServer
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.ObjectServer'
+      comment: Subsystem that holds the object
+      _field_type: base
+    - name: winlog_event_data_ObjectValueName
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.ObjectValueName'
+      comment: Registry value acted on
+      _field_type: base
+    - name: winlog_event_data_AttributeLDAPDisplayName
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.AttributeLDAPDisplayName'
+      comment: Directory attribute
+      _field_type: base
+    - name: winlog_event_data_SubcategoryGuid
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.SubcategoryGuid'
+      comment: Audit policy subcategory
+      _field_type: base
+    - name: winlog_event_data_AuditPolicyChanges
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.AuditPolicyChanges'
+      comment: Audit policy change
+      _field_type: base
+    - name: winlog_event_data_ShareName
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.ShareName'
+      comment: Network share
+      _field_type: base
+    - name: winlog_event_data_FilterName
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.FilterName'
+      comment: Filtering platform filter
+      _field_type: base
+    - name: winlog_event_data_FilterOrigin
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.FilterOrigin'
+      comment: Source of the filtering platform filter
+      _field_type: base
+    - name: winlog_event_data_ProviderContextName
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.ProviderContextName'
+      comment: Filtering platform provider context
+      _field_type: base
+    - name: winlog_event_data_LayerRTID
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.LayerRTID'
+      comment: Filtering platform layer
+      _field_type: base
+    - name: winlog_event_data_ServiceStartType
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.ServiceStartType'
+      comment: Start type of a new service
+      _field_type: base
+    - name: winlog_event_data_ServiceType
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.ServiceType'
+      comment: Type of a new service
+      _field_type: base
+    # "-", which the transform drops, is what Windows writes for a privilege used outside a service.
+    - name: winlog_event_data_Service
+      type: string
+      attribute: [materialized]
+      cardinality: low
+      default: >-
+        coalesce(_json.winlog.event_data.Service::Nullable(String), if(winlog_channel = 'Security' AND event_code = '4673', '-', NULL))
+      comment: Privileged service called
+      _field_type: base
+    - name: winlog_event_data_ClientProcessId
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.ClientProcessId'
+      comment: Process that asked for the service
+      _field_type: base
+    - name: winlog_event_data_OldUacValue
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.OldUacValue'
+      comment: Account control flags before
+      _field_type: base
+    - name: winlog_event_data_NewUacValue
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.NewUacValue'
+      comment: Account control flags after
+      _field_type: base
+    - name: winlog_event_data_Action
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.Action'
+      comment: Firewall rule action
+      _field_type: base
+    - name: winlog_event_data_ModifyingApplication
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.ModifyingApplication'
+      comment: Program that changed the firewall
+      _field_type: base
+    - name: winlog_event_data_SourceName
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.SourceName'
+      comment: Defender detection source
+      _field_type: base
+    - name: winlog_event_data_Caption
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.Caption'
+      comment: Title of an application popup
+      _field_type: base
+    - name: winlog_event_data_Origin
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.Origin'
+      comment: Component of an NTFS event
+      _field_type: base
+    - name: winlog_event_data_HiveName
+      type: string
+      cardinality: low
+      expr: '@source: winlog.event_data.HiveName'
+      comment: Registry hive file
+      _field_type: base
+    - name: winlog_event_data_SubjectLogonId
+      type: string
+      cardinality: high
+      expr: '@source: winlog.event_data.SubjectLogonId'
+      comment: Logon session of the account that acted
+      _field_type: base
+    - name: winlog_event_data_TargetLogonId
+      type: string
+      cardinality: high
+      expr: '@source: winlog.event_data.TargetLogonId'
+      comment: Logon session of the account acted on
+      _field_type: base
+    - name: winlog_event_data_SubjectUserSid
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.SubjectUserSid'
+      comment: Security identifier of the account that acted
+      _field_type: base
+    - name: winlog_event_data_TargetUserSid
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.TargetUserSid'
+      comment: Security identifier of the account acted on
+      _field_type: base
+    - name: winlog_event_data_CallTrace
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.CallTrace'
+      comment: Stack of the call that opened the process
+      _field_type: base
+    - name: winlog_event_data_StartAddress
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.StartAddress'
+      comment: Address the remote thread starts at
+      _field_type: base
+    - name: winlog_event_data_NewName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.NewName'
+      comment: New name of a renamed registry key
+      _field_type: base
+    - name: winlog_event_data_Contents
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.Contents'
+      comment: Text of an alternate data stream
+      _field_type: base
+    - name: winlog_event_data_Description
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.Description'
+      comment: Error text of an event
+      _field_type: base
+    - name: winlog_event_data_ObjectName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.ObjectName'
+      comment: Object acted on
+      _field_type: base
+    - name: winlog_event_data_RelativeTargetName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.RelativeTargetName'
+      comment: File on the network share
+      _field_type: base
+    - name: winlog_event_data_TargetName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.TargetName'
+      comment: Server or credential named in the request
+      _field_type: base
+    - name: winlog_event_data_AttributeValue
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.AttributeValue'
+      comment: Value of the directory attribute
+      _field_type: base
+    - name: winlog_event_data_AllowedToDelegateTo
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.AllowedToDelegateTo'
+      comment: Services the account may delegate to
+      _field_type: base
+    - name: winlog_event_data_CertThumbprint
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.CertThumbprint'
+      comment: Certificate thumbprint
+      _field_type: base
+    - name: winlog_event_data_ServiceFileName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.ServiceFileName'
+      comment: Program of a new service
+      _field_type: base
+    - name: winlog_event_data_ImagePath
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.ImagePath'
+      comment: Program of a new service or driver
+      _field_type: base
+    - name: winlog_event_data_TaskName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.TaskName'
+      comment: Scheduled task
+      _field_type: base
+    - name: winlog_event_data_TaskContent
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.TaskContent'
+      comment: Scheduled task definition
+      _field_type: base
+    - name: winlog_event_data_TaskContentNew
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.TaskContentNew'
+      comment: Scheduled task definition after a change
+      _field_type: base
+    - name: winlog_event_data_TemplateContent
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.TemplateContent'
+      comment: Certificate template before
+      _field_type: base
+    - name: winlog_event_data_NewTemplateContent
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.NewTemplateContent'
+      comment: Certificate template after
+      _field_type: base
+    - name: winlog_event_data_Value
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.Value'
+      comment: Defender setting
+      _field_type: base
+    - name: winlog_event_data_OldValue
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.OldValue'
+      comment: Setting before
+      _field_type: base
+    - name: winlog_event_data_NewValue
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.NewValue'
+      comment: Setting after
+      _field_type: base
+    - name: winlog_event_data_Path
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.Path'
+      comment: File or key named by the event
+      _field_type: base
+    - name: winlog_event_data_RemoteName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.RemoteName'
+      comment: Address a transfer reads from
+      _field_type: base
+    - name: winlog_event_data_LocalName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.LocalName'
+      comment: File a transfer writes to
+      _field_type: base
+    - name: winlog_event_data_FileNameBuffer
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.FileNameBuffer'
+      comment: File that failed the code integrity check
+      _field_type: base
+    - name: winlog_event_data_PackagePath
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.PackagePath'
+      comment: Troubleshooting package
+      _field_type: base
+    - name: winlog_event_data_ApplicationPath
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.ApplicationPath'
+      comment: Program a firewall rule names
+      _field_type: base
+    - name: winlog_event_data_Configuration
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.Configuration'
+      comment: IIS setting changed
+      _field_type: base
+    - name: winlog_event_data_ProcessPath
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.ProcessPath'
+      comment: Program a mitigation applied to
+      _field_type: base
+    - name: winlog_event_data_ImageName
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.ImageName'
+      comment: Image a mitigation blocked
+      _field_type: base
+    - name: winlog_event_data_Binary
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.Binary'
+      comment: Data the event carries as hex
+      _field_type: base
+    - name: winlog_event_data_param1
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.param1'
+      comment: First unnamed value
+      _field_type: base
+    - name: winlog_event_data_param2
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.param2'
+      comment: Second unnamed value
+      _field_type: base
+    - name: winlog_event_data_param3
+      type: string
+      cardinality: unknown
+      expr: '@source: winlog.event_data.param3'
+      comment: Third unnamed value
+      _field_type: base
+    - name: winlog_event_data_IntegrityLevel
+      type: string
+      cardinality: low
+      expr: '@source: first(winlog.event_data.IntegrityLevel/winlog.event_data.MandatoryLabel)'
+      comment: Integrity level of the process
+      _field_type: base
+    - name: winlog_event_data_Address
+      type: string
+      cardinality: unknown
+      expr: '@source: first(winlog.event_data.Address/winlog.user_data.Address)'
+      comment: Address a remote desktop session came from
+      _field_type: base
+    - name: winlog_event_data_ServiceName
+      type: string
+      cardinality: unknown
+      expr: '@source: first(winlog.event_data.ServiceName/winlog.user_data.ServiceName)'
+      comment: Service or privileged service name
+      _field_type: base
+    - name: winlog_event_data_Operation
+      type: string
+      cardinality: unknown
+      expr: '@source: first(winlog.event_data.Operation/winlog.user_data.Operation)'
+      comment: WMI operation
+      _field_type: base
+    - name: winlog_event_data_LogonId
+      type: string
+      cardinality: high
+      expr: '@source: first(winlog.event_data.LogonId/winlog.event_data.SubjectLogonId)'
+      comment: Logon session of the process
+      _field_type: base
+    - name: powershell_file_script_block_text
+      type: text
+      cardinality: unknown
+      expr: '@source: powershell.file.script_block_text'
+      comment: PowerShell script or command text
+      _field_type: base
+    - name: powershell_file_script_block_id
+      type: string
+      cardinality: unknown
+      use_case: exact_match
+      expr: '@source: powershell.file.script_block_id'
+      comment: PowerShell script block
+      _field_type: base
+    - name: winlog_event_data_AccessList
+      type: string
+      attribute: [materialized]
+      default: >-
+        if(dynamicType(_json.winlog.event_data.AccessList) LIKE 'Array%', arrayStringConcat(arrayMap(v -> concat('%%', v), _json.winlog.event_data.AccessList.:`Array(Nullable(String))`), ' '), _json.winlog.event_data.AccessList::Nullable(String))
+      comment: Access rights asked for as Windows prints them
+      _field_type: base
+    - name: winlog_event_data_AccessMask
+      type: string
+      attribute: [materialized]
+      cardinality: low
+      default: >-
+        if(dynamicType(_json.winlog.event_data.AccessMask) LIKE 'Array%', arrayStringConcat(_json.winlog.event_data.AccessMask.:`Array(Nullable(String))`, ' '), _json.winlog.event_data.AccessMask::Nullable(String))
+      comment: Access mask
+      _field_type: base
+    # ECS moves it to message only where the event has no message.
+    - name: winlog_event_data_Type
+      type: string
+      attribute: [materialized]
+      cardinality: low
+      default: >-
+        if(event_code = '25' AND winlog_channel = 'Microsoft-Windows-Sysmon/Operational' AND _json.winlog.event_data.Type IS NULL, _json.message::Nullable(String), _json.winlog.event_data.Type::Nullable(String))
+      comment: Kind of process tampering
+      _field_type: base
+    - name: winlog_event_data_PrivilegeList
+      type: string
+      attribute: [materialized]
+      default: >-
+        if(dynamicType(_json.winlog.event_data.PrivilegeList) LIKE 'Array%', arrayStringConcat(_json.winlog.event_data.PrivilegeList.:`Array(Nullable(String))`, ' '), _json.winlog.event_data.PrivilegeList::Nullable(String))
+      comment: Privileges
+      _field_type: base
+    - name: winlog_event_data_User
+      type: string
+      attribute: [materialized]
+      default: >-
+        coalesce(nullIf(_json.winlog.event_data.User::Nullable(String), ''), if(user_domain != '', concat(user_domain, '\\', user_name), user_name))
+      comment: Account as Windows prints it, domain first
+      _field_type: base
+    - name: winlog_event_data_Details
+      type: string
+      attribute: [materialized]
+      default: >-
+        multiIf(
+        registry_data_type = 'SZ_DWORD',
+        concat('DWORD (0x', lower(leftPad(hex(toUInt32OrZero(registry_data_strings[1])), 8, '0')), ')'),
+        registry_data_type = 'SZ_QWORD',
+        concat('QWORD (0x', lower(leftPad(hex(bitShiftRight(toUInt64OrZero(registry_data_strings[1]), 32)), 8, '0')), '-0x', lower(leftPad(hex(bitAnd(toUInt64OrZero(registry_data_strings[1]), 4294967295)), 8, '0')), ')'),
+        nullIf(registry_data_strings[1], ''))
+      comment: Registry data as Sysmon prints it
+      _field_type: base
+    - name: winlog_event_data_Keywords
+      type: string
+      attribute: [materialized]
+      cardinality: low
+      default: >-
+        multiIf(winlog_channel != 'Security', NULL, event_outcome = 'success', '0x8020000000000000', event_outcome = 'failure', '0x8010000000000000', NULL)
+      comment: Audit result as the keyword mask
+      _field_type: base
+    - name: winlog_event_data_Message
+      type: string
+      attribute: [materialized]
+      default: >-
+        if(winlog_provider_name = 'MsiInstaller', _json.message::Nullable(String), NULL)
+      comment: Rendered text of a Windows Installer event
+      _field_type: base
+    - name: winlog_event_data_Payload
+      type: string
+      attribute: [materialized]
+      default: >-
+        if(event_code = '4103',
+        arrayStringConcat(arrayMap((t, c, n, v) -> concat(
+        if(isNull(t), '', concat(toString(t), '(', toString(c), '): ')),
+        if(isNull(n), '', concat('name=', toString(n), '; value=')),
+        ifNull(toString(v), '')),
+        _json.powershell.command.invocation_details[].type, _json.powershell.command.invocation_details[].related_command, _json.powershell.command.invocation_details[].name, _json.powershell.command.invocation_details[].value), '\n'),
+        NULL)
+      comment: PowerShell commands and their arguments as Windows prints them
+      _field_type: base
+    - name: powershell_command_name
+      type: string
+      cardinality: low
+      expr: '@source: powershell.command.name'
+      comment: PowerShell command
+      _field_type: base
+    - name: powershell_command_type
+      type: string
+      cardinality: low
+      expr: '@source: powershell.command.type'
+      comment: Kind of PowerShell command
+      _field_type: base
+    - name: powershell_command_path
+      type: string
+      cardinality: low
+      expr: '@source: powershell.command.path'
+      comment: Module a PowerShell command comes from
+      _field_type: base
+    - name: powershell_engine_version
+      type: string
+      cardinality: low
+      expr: '@source: powershell.engine.version'
+      comment: PowerShell engine version
+      _field_type: base
+    - name: powershell_pipeline_id
+      type: string
+      cardinality: unknown
+      expr: '@source: powershell.pipeline_id'
+      comment: PowerShell pipeline
+      _field_type: base
+    - name: powershell_process_executable_version
+      type: string
+      cardinality: low
+      expr: '@source: powershell.process.executable_version'
+      comment: PowerShell host version
+      _field_type: base
+    - name: powershell_runspace_id
+      type: string
+      cardinality: unknown
+      expr: '@source: powershell.runspace_id'
+      comment: PowerShell runspace
+      _field_type: base
+    - name: winlog_event_data_ContextInfo
+      type: string
+      attribute: [alias]
+      default: >-
+        if(event_code = '4103' AND isNotNull(process_title),
+        concat(
+        '\n        Severity = ', ifNull(toString(log_level), ''),
+        '\n        Host Name = ', ifNull(toString(process_title), ''),
+        '\n        Host Version = ', ifNull(toString(powershell_process_executable_version), ''),
+        '\n        Host ID = ', ifNull(toString(process_entity_id), ''),
+        '\n        Host Application = ', ifNull(toString(process_command_line), ''),
+        '\n        Engine Version = ', ifNull(toString(powershell_engine_version), ''),
+        '\n        Runspace ID = ', ifNull(toString(powershell_runspace_id), ''),
+        '\n        Pipeline ID = ', ifNull(toString(powershell_pipeline_id), ''),
+        '\n        Command Name = ', ifNull(toString(powershell_command_name), ''),
+        '\n        Command Type = ', ifNull(toString(powershell_command_type), ''),
+        '\n        Script Name = ', ifNull(toString(file_path), ''),
+        '\n        Command Path = ', ifNull(toString(powershell_command_path), ''),
+        '\n        Sequence Number = ', ifNull(toString(event_sequence), '')),
+        NULL)
+      comment: Context of a PowerShell command as Windows prints it
+      _field_type: base
+    - name: winlog_event_data_Data
+      type: string
+      attribute: [materialized]
+      default: >-
+        multiIf(winlog_channel = 'Windows PowerShell' AND isNotNull(_json.process.title),
+        concat(
+        if(isNull(_json.powershell.provider.name), '', concat('\n\tProviderName=', toString(_json.powershell.provider.name))),
+        if(isNull(_json.powershell.provider.new_state), '', concat('\n\tNewProviderState=', toString(_json.powershell.provider.new_state))),
+        if(isNull(_json.powershell.engine.new_state), '', concat('\n\tNewEngineState=', toString(_json.powershell.engine.new_state))),
+        if(isNull(_json.powershell.engine.previous_state), '', concat('\n\tPreviousEngineState=', toString(_json.powershell.engine.previous_state))),
+        '\n\tSequenceNumber=', ifNull(toString(_json.event.sequence), ''),
+        '\n\tHostName=', ifNull(toString(_json.process.title), ''),
+        '\n\tHostVersion=', ifNull(toString(_json.powershell.process.executable_version), ''),
+        '\n\tHostId=', ifNull(toString(_json.process.entity_id), ''),
+        if(isNull(_json.process.command_line), '', concat('\n\tHostApplication=', toString(_json.process.command_line))),
+        '\n\tEngineVersion=', ifNull(toString(_json.powershell.engine.version), ''),
+        '\n\tRunspaceId=', ifNull(toString(_json.powershell.runspace_id), ''),
+        '\n\tPipelineId=', ifNull(toString(_json.powershell.pipeline_id), ''),
+        '\n\tCommandName=', ifNull(toString(_json.powershell.command.name), ''),
+        '\n\tCommandType=', ifNull(toString(_json.powershell.command.type), ''),
+        '\n\tScriptName=', ifNull(toString(_json.file.path), ''),
+        '\n\tCommandPath=', ifNull(toString(_json.powershell.command.path), ''),
+        '\n\tCommandLine=', ifNull(toString(_json.powershell.command.value), '')),
+        nullIf(arrayStringConcat(arrayMap(v -> v.2, arraySort(v -> toUInt16OrZero(substring(v.1, 6)), arrayFilter(v -> match(v.1, '^param[0-9]+$') AND v.2 != '', JSONExtractKeysAndValues(toString(_json.^winlog.event_data), 'String')))), '\n'), ''))
+      comment: Unnamed values of an event as one text
+      _field_type: base
+    - name: winlog_event_data_Level
+      type: string
+      attribute: [alias]
+      default: >-
+        transform(log_level, ['critical', 'error', 'warning', 'information', 'verbose'], ['1', '2', '3', '4', '5'], NULL)
+      comment: Level as its number
+      _field_type: base
+    # The transform drops "-", which Windows writes in every logon event with no address.
+    - name: winlog_event_data_IpAddress
+      type: string
+      attribute: [materialized]
+      default: >-
+        coalesce(_json.winlog.event_data.IpAddress::Nullable(String), if(isIPv4String(substring(toString(source_ip), 8)), substring(toString(source_ip), 8), toString(source_ip)), if(winlog_channel = 'Security' AND event_code IN ('4624', '4625', '4648'), '-', NULL))
+      comment: Address a logon came from
+      _field_type: base
+    - name: winlog_event_data_WorkstationName
+      type: string
+      attribute: [materialized]
+      default: >-
+        coalesce(_json.winlog.event_data.WorkstationName::Nullable(String), toString(source_domain), if(winlog_channel = 'Security' AND event_code IN ('4624', '4625'), '-', NULL))
+      comment: Workstation a logon came from
+      _field_type: base
+    - name: source_is_ipv6
+      type: string
+      attribute: [alias]
+      default: >-
+        multiIf(isNull(source_ip), NULL, startsWith(toString(source_ip), '::ffff:'), 'false', 'true')
+      comment: Whether the source address is IPv6
+      _field_type: base

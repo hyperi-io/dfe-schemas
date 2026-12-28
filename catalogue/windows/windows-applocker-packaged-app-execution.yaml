@@ -5,9 +5,9 @@ source: windows-applocker-packaged-app-execution
 display_name: windows.applocker_packaged_app_execution
 description: The applocker_packaged_app_execution data stream of the Elastic windows integration.
 match:
-  field: data_stream.dataset
+  field: winlog.channel
   operator: equals
-  value: windows.applocker_packaged_app_execution
+  value: Microsoft-Windows-AppLocker/Packaged app-Execution
 schema:
   meta_schema: meta/elastic/ecs
   derived_schema: derived/windows/applocker_packaged_app_execution
@@ -18,6 +18,6 @@ transform:
 catalogue:
   package: windows
   data_stream: applocker_packaged_app_execution
-  intakes: [beats]
+  intakes: [beats, windows_event]
   variants:
     - filebeat.windows_applocker_packaged_app_execution.default

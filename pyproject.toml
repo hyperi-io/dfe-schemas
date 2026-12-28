@@ -50,7 +50,7 @@ include = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["dfe_schemas"]
-# docs/architecture.md, "One package".
+# docs/architecture.md, "A package, not a submodule".
 [tool.hatch.build.targets.wheel.force-include]
 "manifest.yaml" = "dfe_schemas/data/manifest.yaml"
 "tables" = "dfe_schemas/data/tables"
@@ -94,6 +94,8 @@ dev = [
 minversion = "9.2"
 testpaths = ["tests"]
 python_files = "test_*.py"
+# One worker takes each xdist_group, so a run starts one ClickHouse.
+addopts = "--dist loadgroup"
 
 [tool.coverage.report]
 fail_under = 80
@@ -137,6 +139,7 @@ external = ["V"]
 "tests/**/*.py" = ["S101"]
 # Build their SQL from the module's own constants, against the container they start.
 "tests/test_usage_rollup.py" = ["S101", "S608"]
+"tests/test_endpoint_schemas.py" = ["S101", "S608"]
 "tests/test_index_pruning.py" = ["S101", "S608"]
 
 [tool.ruff.lint.flake8-tidy-imports]

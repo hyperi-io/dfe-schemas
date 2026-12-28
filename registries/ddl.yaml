@@ -42,6 +42,11 @@ use_cases:
     indexes:
       - {type: "text(tokenizer=ngrams(3))", granularity: 1}
 
+  # An index on the column as written never serves a query on lower() of it.
+  caseless_search:
+    indexes:
+      - {expression: "lower({col})", type: "text(tokenizer=ngrams(3))", granularity: 1}
+
   key_search:
     indexes:
       - {suffix: key, expression: "mapKeys({col})", type: "text(tokenizer=array)", granularity: 1}

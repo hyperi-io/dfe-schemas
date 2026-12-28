@@ -16,12 +16,13 @@ checks both the granules the index kept and the rows the query returns.
 """
 
 import json
-from collections.abc import Iterator
 
 import pytest
 
 from dfe_schemas.ddl_catalogue import DDLCatalogue
-from tests.clickhouse_server import ClickHouse, start_clickhouse, stop_clickhouse
+from tests.clickhouse_server import ClickHouse
+
+pytestmark = pytest.mark.xdist_group("clickhouse")
 
 _ROWS = 1_000_000
 _DATABASE = "pruning"
@@ -116,6 +117,15 @@ _CASES = [
         1,
     ),
     (
+        "caseless_search",
+        "caseless_search",
+        "unknown",
+        "Nullable(String)",
+        _TEXT,
+        "lower(c) LIKE '%efuse%'",
+        1,
+    ),
+    (
         "key_search_key",
         "key_search",
         "unknown",
@@ -137,13 +147,9 @@ _CASES = [
 
 
 @pytest.fixture(scope="module")
-def clickhouse() -> Iterator[ClickHouse]:
-    client, name = start_clickhouse()
-    try:
-        client.run(f"CREATE DATABASE IF NOT EXISTS {_DATABASE}")
-        yield client
-    finally:
-        stop_clickhouse(name)
+def clickhouse(clickhouse_server: ClickHouse) -> ClickHouse:
+    clickhouse_server.run(f"CREATE DATABASE IF NOT EXISTS {_DATABASE}")
+    return clickhouse_server
 
 
 def _skip_index_granules(client: ClickHouse, table: str, where: str) -> tuple[int, int]:

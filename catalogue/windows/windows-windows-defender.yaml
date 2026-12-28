@@ -5,9 +5,9 @@ source: windows-windows-defender
 display_name: windows.windows_defender
 description: The windows_defender data stream of the Elastic windows integration.
 match:
-  field: data_stream.dataset
+  field: winlog.channel
   operator: equals
-  value: windows.windows_defender
+  value: Microsoft-Windows-Windows Defender/Operational
 schema:
   meta_schema: meta/elastic/ecs
   derived_schema: derived/windows/windows_defender
@@ -18,6 +18,6 @@ transform:
 catalogue:
   package: windows
   data_stream: windows_defender
-  intakes: [beats]
+  intakes: [beats, windows_event]
   variants:
     - filebeat.windows_windows_defender.default

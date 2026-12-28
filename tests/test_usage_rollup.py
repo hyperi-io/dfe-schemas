@@ -21,7 +21,6 @@ re-apply are checked on the same server.
 """
 
 import time
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -31,11 +30,9 @@ from dfe_schemas import usage
 from dfe_schemas.clickhouse import Platform
 from dfe_schemas.manifest import load_manifest
 from dfe_schemas.render import Renderer
-from tests.clickhouse_server import (
-    ClickHouse,
-    start_clickhouse,
-    stop_clickhouse,
-)
+from tests.clickhouse_server import ClickHouse
+
+pytestmark = pytest.mark.xdist_group("clickhouse")
 
 DB = "usage_test"
 STALLED = "usage_stalled"
@@ -53,12 +50,8 @@ LONG_AGO = "2020-01-01 00:00:00"
 
 
 @pytest.fixture(scope="module")
-def server() -> Iterator[ClickHouse]:
-    client, name = start_clickhouse()
-    try:
-        yield client
-    finally:
-        stop_clickhouse(name)
+def server(clickhouse_server: ClickHouse) -> ClickHouse:
+    return clickhouse_server
 
 
 def _deploy(server: ClickHouse, database: str, *, skip: tuple[str, ...] = ("topic",)) -> None:

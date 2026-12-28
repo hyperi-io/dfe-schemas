@@ -9,8 +9,8 @@
 """DFE table schemas plus the ClickHouse DDL mechanics that render them.
 
 This package is the only place a DFE table, view, TTL, role, grant or Kafka
-bootstrap topic is defined. ``manifest.yaml`` lists every one of them in the
-order they are created; :mod:`dfe_schemas.manifest` reads and checks it, and
+bootstrap topic is defined. ``manifest.yaml`` lists the core ones in the order
+they are created; :mod:`dfe_schemas.manifest` reads and checks it, and
 :mod:`dfe_schemas.render` turns it into checksummed statements for the
 ClickHouse platform :mod:`dfe_schemas.clickhouse` probes.
 

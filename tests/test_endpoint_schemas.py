@@ -15,24 +15,31 @@ from typing import Any
 
 import pytest
 
-from dfe_schemas.loader import Column, compose, load_columns, load_profile, load_version_entry
+from dfe_schemas.loader import (
+    Column,
+    TypeRegistry,
+    compose,
+    load_columns,
+    load_profile,
+    load_version_entry,
+)
 from dfe_schemas.render import TableDDL, TableSpec
 from tests.clickhouse_server import ClickHouse
 
 pytestmark = pytest.mark.xdist_group("clickhouse")
 
 ROOT = Path(__file__).resolve().parents[1]
-_SYSTEMS = ("linux", "macos", "windows")
+_STREAMS = ("linux", "macos", "windows", "compliance")
 
 
-def _own_columns(system: str) -> list[Column]:
-    return load_columns(ROOT / f"additional/endpoint/{system}.yaml")
+def _own_columns(stream: str) -> list[Column]:
+    return load_columns(ROOT / f"additional/endpoint/{stream}.yaml")
 
 
-def _endpoint_columns(system: str) -> list[Column]:
+def _endpoint_columns(stream: str) -> list[Column]:
     """The profile, then the chosen ECS columns with the additional file's replacing them."""
     ecs = {column.name: column for column in load_columns(ROOT / "meta/elastic/ecs.yaml")}
-    select = load_version_entry(ROOT / f"derived/endpoint/{system}.yaml", require_columns=False)
+    select = load_version_entry(ROOT / f"derived/endpoint/{stream}.yaml", require_columns=False)
     chosen = [
         replace(
             ecs[entry["name"]],
@@ -41,13 +48,13 @@ def _endpoint_columns(system: str) -> list[Column]:
         )
         for entry in select["select"]
     ]
-    source = {column.name: column for column in (*chosen, *_own_columns(system))}
+    source = {column.name: column for column in (*chosen, *_own_columns(stream))}
     return compose(load_profile("timeseries"), list(source.values()))
 
 
-def _computed(system: str) -> list[str]:
+def _computed(stream: str) -> list[str]:
     computed = {"materialized", "alias"}
-    return [column.name for column in _own_columns(system) if computed & set(column.attribute)]
+    return [column.name for column in _own_columns(stream) if computed & set(column.attribute)]
 
 
 @pytest.fixture(scope="module")
@@ -56,39 +63,39 @@ def clickhouse(clickhouse_server: ClickHouse) -> ClickHouse:
         "CREATE DATABASE endpoint ENGINE = "
         "Replicated('/clickhouse/databases/endpoint', '{shard}', '{replica}')"
     )
-    for system in _SYSTEMS:
-        spec = TableSpec("endpoint", system, tuple(_endpoint_columns(system)))
+    for stream in _STREAMS:
+        spec = TableSpec("endpoint", stream, tuple(_endpoint_columns(stream)))
         clickhouse_server.run(TableDDL.load().create_table(spec))
     return clickhouse_server
 
 
 def _read(
-    clickhouse: ClickHouse, system: str, row: dict[str, Any], names: list[str]
+    clickhouse: ClickHouse, stream: str, row: dict[str, Any], names: list[str]
 ) -> dict[str, Any]:
     """Those columns of *row*, stored in an otherwise empty table."""
-    clickhouse.run(f"TRUNCATE TABLE endpoint.{system}")
-    clickhouse.run(f"INSERT INTO endpoint.{system} FORMAT JSONEachRow {json.dumps(row)}")
+    clickhouse.run(f"TRUNCATE TABLE endpoint.{stream}")
+    clickhouse.run(f"INSERT INTO endpoint.{stream} FORMAT JSONEachRow {json.dumps(row)}")
     listed = ", ".join(f"`{name}`" for name in names)
-    (stored,) = clickhouse.rows(f"SELECT {listed} FROM endpoint.{system}")
+    (stored,) = clickhouse.rows(f"SELECT {listed} FROM endpoint.{stream}")
     return stored
 
 
-@pytest.mark.parametrize("system", _SYSTEMS)
-def test_a_computed_column_of_an_empty_record_is_null(clickhouse, system):
-    names = [column.name for column in _endpoint_columns(system)]
-    stored = _read(clickhouse, system, {"_json": {}}, names)
+@pytest.mark.parametrize("stream", _STREAMS)
+def test_a_computed_column_of_an_empty_record_is_null(clickhouse, stream):
+    names = [column.name for column in _endpoint_columns(stream)]
+    stored = _read(clickhouse, stream, {"_json": {}}, names)
 
-    assert {name: stored[name] for name in _computed(system)} == dict.fromkeys(_computed(system))
+    assert {name: stored[name] for name in _computed(stream)} == dict.fromkeys(_computed(stream))
 
 
-@pytest.mark.parametrize("system", _SYSTEMS)
-def test_an_additional_column_replaces_the_ecs_one(clickhouse, system):
+@pytest.mark.parametrize("stream", _STREAMS)
+def test_an_additional_column_replaces_the_ecs_one(clickhouse, stream):
     # A column's comment starts with the expression dfe-loader fills it from.
     rows = clickhouse.rows(
-        f"SELECT name, comment FROM system.columns WHERE database = 'endpoint' AND table = '{system}'"
+        f"SELECT name, comment FROM system.columns WHERE database = 'endpoint' AND table = '{stream}'"
     )
     stored = {row["name"]: row["comment"] for row in rows}
-    wrong = [c.name for c in _own_columns(system) if not stored[c.name].startswith(c.expr or "")]
+    wrong = [c.name for c in _own_columns(stream) if not stored[c.name].startswith(c.expr or "")]
     assert wrong == []
 
 
@@ -100,7 +107,7 @@ def test_a_windows_process_id_comes_from_ecs_alone():
 
 
 @pytest.mark.parametrize(
-    ("system", "column", "value", "want_type", "want_codec"),
+    ("stream", "column", "value", "want_type", "want_codec"),
     [
         ("linux", "auditd_log_sequence", 1234, "Nullable(Int64)", "ZSTD(1)"),
         ("linux", "auditd_log_names", ["/etc/shadow"], "Array(String)", "ZSTD(1)"),
@@ -118,15 +125,24 @@ def test_a_windows_process_id_comes_from_ecs_alone():
         ("windows", "process_pid", 4242, "Nullable(Int64)", "ZSTD(1)"),
         ("windows", "source_ip", "2001:db8::7", "Nullable(IPv6)", "LZ4"),
         ("windows", "powershell_file_script_block_text", "ls", "Nullable(String)", "ZSTD(3)"),
+        ("compliance", "compliance_status_id", 3, "Nullable(Int64)", "ZSTD(1)"),
+        ("compliance", "compliance_report_checks", 40, "Nullable(UInt64)", "ZSTD(1)"),
+        (
+            "compliance",
+            "compliance_standards",
+            ["ASD ISM"],
+            "Array(LowCardinality(String))",
+            "ZSTD(1)",
+        ),
     ],
 )
-def test_a_column_stores_its_type(clickhouse, system, column, value, want_type, want_codec):
+def test_a_column_stores_its_type(clickhouse, stream, column, value, want_type, want_codec):
     (stored,) = clickhouse.rows(
         "SELECT type, compression_codec FROM system.columns "
-        f"WHERE database = 'endpoint' AND table = '{system}' AND name = '{column}'"
+        f"WHERE database = 'endpoint' AND table = '{stream}' AND name = '{column}'"
     )
     assert stored == {"type": want_type, "compression_codec": f"CODEC({want_codec})"}
-    assert _read(clickhouse, system, {column: value}, [column]) == {column: value}
+    assert _read(clickhouse, stream, {column: value}, [column]) == {column: value}
 
 
 def _event(**event_data: Any) -> dict[str, Any]:
@@ -275,8 +291,54 @@ def test_a_computed_windows_column_reads(clickhouse, short, row, want):
     assert _read(clickhouse, "windows", row, [name]) == {name: want}
 
 
+# The ECS name of every field a compliance record lands with, by the type of its column.
+_COMPLIANCE_FIELDS = {
+    "LowCardinality(String)": "compliance.control",
+    "String": "compliance.finding_uid",
+    "Array(String)": "event.category",
+    "Array(LowCardinality(String))": "compliance.standards",
+    "Nullable(Int64)": """event.severity compliance.class_uid compliance.activity_id
+        compliance.status_id""",
+    "Nullable(UInt64)": """compliance.report.interval_secs compliance.report.checks
+        compliance.report.passed compliance.report.warned compliance.report.failed
+        compliance.report.unreadable compliance.report.not_in_use""",
+    "Nullable(String)": """message host.name host.id compliance.status_detail
+        compliance.target.id compliance.target.version compliance.target.path
+        compliance.check.found compliance.check.wanted compliance.check.outside
+        compliance.check.until compliance.report.scan_uid""",
+    "LowCardinality(Nullable(String))": """host.os.name host.os.type event.kind event.outcome
+        agent.type agent.version compliance.activity_name compliance.status_code
+        compliance.product.name compliance.product.version compliance.profile.name
+        compliance.profile.version compliance.profile.hash compliance.target.name
+        compliance.target.kind compliance.target.role compliance.check.method
+        compliance.check.live compliance.report.reason compliance.report.checker_hash""",
+}
+
+
+def test_every_compliance_field_has_a_column_of_its_type():
+    header = {column.name for column in load_profile("timeseries")}
+    registry = TypeRegistry.load()
+    built = {
+        column.name: registry.resolve(column).ch_type
+        for column in _endpoint_columns("compliance")
+        if column.name not in header
+    }
+    want = {
+        path.replace(".", "_"): ch_type
+        for ch_type, paths in _COMPLIANCE_FIELDS.items()
+        for path in paths.split()
+    }
+    assert built == want
+
+
+def test_a_compliance_number_a_record_lacks_is_null(clickhouse):
+    names = ["compliance_status_id", "compliance_report_interval_secs", "compliance_report_failed"]
+    stored = _read(clickhouse, "compliance", {"compliance_class_uid": 6002}, names)
+    assert stored == dict.fromkeys(names)
+
+
 def test_every_computed_column_has_a_value_case():
-    computed = {(system, name) for system in _SYSTEMS for name in _computed(system)}
+    computed = {(stream, name) for stream in _STREAMS for name in _computed(stream)}
     assert computed == {
         ("windows", _column_name(short)) for short, _, want in _VALUES if want is not None
     }

@@ -1,0 +1,235 @@
+current: "1.0.0"
+resource_type: core
+versions:
+  "1.0.0":
+    date: "2026-12-30"
+    type: model
+    summary: Compliance fields ECS has no name for, and the columns a batch is sorted by
+    columns:
+    - name: compliance_control
+      type: string
+      attribute: [not_null]
+      order: 0
+      cardinality: low
+      use_case: exact_match
+      expr: '@source: compliance.control'
+      comment: Check id or the set's summary
+      _field_type: base
+    - name: compliance_finding_uid
+      type: string
+      attribute: [not_null]
+      order: 0
+      cardinality: high
+      use_case: exact_match
+      expr: '@source: compliance.finding_uid'
+      comment: One check of one target on one host in every scan
+      _field_type: base
+    - name: compliance_class_uid
+      type: integer
+      expr: '@source: compliance.class_uid'
+      comment: OCSF class of the record
+      _field_type: base
+    - name: compliance_activity_id
+      type: integer
+      use_case: dimension
+      expr: '@source: compliance.activity_id'
+      comment: OCSF activity of the record
+      _field_type: base
+    - name: compliance_activity_name
+      type: string
+      cardinality: low
+      expr: '@source: compliance.activity_name'
+      comment: Name of an activity OCSF does not list
+      _field_type: base
+    - name: compliance_status_id
+      type: integer
+      use_case: dimension
+      expr: '@source: compliance.status_id'
+      comment: OCSF result of the check
+      _field_type: base
+    - name: compliance_status_code
+      type: string
+      cardinality: low
+      expr: '@source: compliance.status_code'
+      comment: Why the check ended with its result
+      _field_type: base
+    - name: compliance_status_detail
+      type: string
+      expr: '@source: compliance.status_detail'
+      comment: The result in words
+      _field_type: base
+    - name: compliance_standards
+      type: string
+      ch_override: Array(LowCardinality(String))
+      codec: ZSTD(1)
+      expr: '@source: compliance.standards'
+      comment: Standards the check comes from
+      _field_type: base
+    - name: compliance_product_name
+      type: string
+      cardinality: low
+      expr: '@source: compliance.product.name'
+      comment: Product that reports
+      _field_type: base
+    - name: compliance_product_version
+      type: string
+      cardinality: low
+      expr: '@source: compliance.product.version'
+      comment: Version of the reporting product
+      _field_type: base
+    - name: compliance_profile_name
+      type: string
+      cardinality: low
+      expr: '@source: compliance.profile.name'
+      comment: Profile the host is checked against
+      _field_type: base
+    - name: compliance_profile_version
+      type: string
+      cardinality: low
+      expr: '@source: compliance.profile.version'
+      comment: Version of the profile
+      _field_type: base
+    - name: compliance_profile_hash
+      type: string
+      cardinality: low
+      expr: '@source: compliance.profile.hash'
+      comment: Compares the profile between hosts of one product
+      _field_type: base
+    - name: compliance_target_id
+      type: string
+      expr: '@source: compliance.target.id'
+      comment: Id of the thing checked
+      _field_type: base
+    - name: compliance_target_name
+      type: string
+      cardinality: low
+      expr: '@source: compliance.target.name'
+      comment: Name of the thing checked
+      _field_type: base
+    - name: compliance_target_kind
+      type: string
+      cardinality: low
+      expr: '@source: compliance.target.kind'
+      comment: Operating system or service or site
+      _field_type: base
+    - name: compliance_target_version
+      type: string
+      expr: '@source: compliance.target.version'
+      comment: Version of the thing checked
+      _field_type: base
+    - name: compliance_target_path
+      type: string
+      expr: '@source: compliance.target.path'
+      comment: File or setting location of the thing checked
+      _field_type: base
+    - name: compliance_target_role
+      type: string
+      cardinality: low
+      expr: '@source: compliance.target.role'
+      comment: Client or server
+      _field_type: base
+    - name: compliance_check_found
+      type: string
+      expr: '@source: compliance.check.found'
+      comment: Value the check read
+      _field_type: base
+    - name: compliance_check_wanted
+      type: string
+      expr: '@source: compliance.check.wanted'
+      comment: Value the profile takes
+      _field_type: base
+    - name: compliance_check_outside
+      type: string
+      expr: '@source: compliance.check.outside'
+      comment: Part of the value the profile does not take
+      _field_type: base
+    - name: compliance_check_until
+      type: string
+      expr: '@source: compliance.check.until'
+      comment: Last day a warning passes
+      _field_type: base
+    - name: compliance_check_method
+      type: string
+      cardinality: low
+      expr: '@source: compliance.check.method'
+      comment: Where the value came from
+      _field_type: base
+    - name: compliance_check_live
+      type: string
+      cardinality: low
+      expr: '@source: compliance.check.live'
+      comment: What a live test said of the configuration
+      _field_type: base
+    - name: compliance_report_reason
+      type: string
+      cardinality: low
+      expr: '@source: compliance.report.reason'
+      comment: Why the scan ran
+      _field_type: base
+    - name: compliance_report_scan_uid
+      type: string
+      expr: '@source: compliance.report.scan_uid'
+      comment: Groups the records of one scan
+      _field_type: base
+    - name: compliance_report_checker_hash
+      type: string
+      cardinality: low
+      expr: '@source: compliance.report.checker_hash'
+      comment: Shows checker drift between hosts
+      _field_type: base
+    - name: compliance_report_interval_secs
+      type: integer
+      ch_override: UInt64
+      attribute: [nullable]
+      codec: ZSTD(1)
+      expr: '@source: compliance.report.interval_secs'
+      comment: Seconds between scans and so how late a host is
+      _field_type: base
+    - name: compliance_report_checks
+      type: integer
+      ch_override: UInt64
+      attribute: [nullable]
+      codec: ZSTD(1)
+      expr: '@source: compliance.report.checks'
+      comment: Checks in the scan
+      _field_type: base
+    - name: compliance_report_passed
+      type: integer
+      ch_override: UInt64
+      attribute: [nullable]
+      codec: ZSTD(1)
+      expr: '@source: compliance.report.passed'
+      comment: Checks that passed
+      _field_type: base
+    - name: compliance_report_warned
+      type: integer
+      ch_override: UInt64
+      attribute: [nullable]
+      codec: ZSTD(1)
+      expr: '@source: compliance.report.warned'
+      comment: Checks that warned
+      _field_type: base
+    - name: compliance_report_failed
+      type: integer
+      ch_override: UInt64
+      attribute: [nullable]
+      codec: ZSTD(1)
+      expr: '@source: compliance.report.failed'
+      comment: Checks that failed
+      _field_type: base
+    - name: compliance_report_unreadable
+      type: integer
+      ch_override: UInt64
+      attribute: [nullable]
+      codec: ZSTD(1)
+      expr: '@source: compliance.report.unreadable'
+      comment: Checks with no readable value
+      _field_type: base
+    - name: compliance_report_not_in_use
+      type: integer
+      ch_override: UInt64
+      attribute: [nullable]
+      codec: ZSTD(1)
+      expr: '@source: compliance.report.not_in_use'
+      comment: Checks of something the host does not use
+      _field_type: base

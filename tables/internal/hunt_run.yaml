@@ -28,6 +28,9 @@ versions:
       name: "hunt_run"
       engine: "ReplacingMergeTree(updated)"
       index_granularity: 2048
+      # The reader of waiting alerts has a row cap, and the table keeps every fire.
+      indexes:
+        - "INDEX idx_alert_status alert_status TYPE set(0) GRANULARITY 1"
     columns:
       - name: "hunt_id"
         ch_type: "String"

@@ -3,6 +3,11 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.2.38](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.37...v0.2.38) (2026-12-29)
+
+### What's Changed
+* fix: add the compliance table schemas by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/169
+
 ## [0.2.37](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.36...v0.2.37) (2026-12-28)
 
 ### What's Changed

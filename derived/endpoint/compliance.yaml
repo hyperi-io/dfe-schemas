@@ -1,0 +1,26 @@
+base: meta/elastic/ecs
+base_version: "1.0.0"
+current: "1.0.0"
+versions:
+  "1.0.0":
+    date: "2026-12-30"
+    summary: Compliance records, the ECS columns they carry
+    select:
+    - name: message
+    - name: host_name
+    - name: host_id
+    - name: host_os_name
+      cardinality: low
+    - name: host_os_type
+      cardinality: low
+    - name: event_kind
+      cardinality: low
+    - name: event_category
+    - name: event_outcome
+      cardinality: low
+    - name: event_severity
+      index: dimension
+    - name: agent_type
+      cardinality: low
+    - name: agent_version
+      cardinality: low

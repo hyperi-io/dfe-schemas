@@ -3,6 +3,12 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.2.39](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.38...v0.2.39) (2026-12-29)
+
+### What's Changed
+* docs: say the manifest lists core objects alone by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/170
+* fix: keep a hunt alert that wasn't delivered on its run by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/171
+
 ## [0.2.38](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.37...v0.2.38) (2026-12-29)
 
 ### What's Changed

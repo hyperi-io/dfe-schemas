@@ -10,13 +10,76 @@
 # away the row count of the run before it. That keeps a row per fire, which is
 # the run history the API reads.
 #
+# An alert a destination missed waits on its fire's row, so a rewrite of the row
+# has to carry every other column.
+#
 # The engine is an INTENT the renderer gives the Replicated form, never a literal: a literal is
 # correct on a single node and lands on one replica of a cluster, where a
 # restart that reconnects elsewhere finds no table.
 
-current: "1.1.0"
+current: "1.2.0"
 
 versions:
+  "1.2.0":
+    date: "2026-12-30"
+    type: model
+    summary: "Whether the fire's alert was delivered, and what is still owed to which destination"
+    table:
+      name: "hunt_run"
+      engine: "ReplacingMergeTree(updated)"
+      index_granularity: 2048
+      # The reader of waiting alerts has a row cap, and the table keeps every fire.
+      indexes:
+        - "INDEX idx_alert_status alert_status TYPE set(0) GRANULARITY 1"
+    columns:
+      - name: "hunt_id"
+        ch_type: "String"
+        order: 0
+      - name: "fire"
+        ch_type: "Int64"
+        order: 1
+        comment: "the scheduled fire this run covers"
+      - name: "status"
+        ch_type: "String"
+        comment: "requested (run now), completed or failed"
+      - name: "rows_written"
+        ch_type: "Int64"
+        comment: "rows the run's INSERT wrote"
+      - name: "error"
+        ch_type: "String"
+        default: "''"
+        comment: "why a failed fire failed, empty otherwise"
+      - name: "duration_ms"
+        ch_type: "Float64"
+        default: "0"
+        comment: "how long the fire took"
+      - name: "cost_window_minutes"
+        ch_type: "UInt32"
+        default: "0"
+        comment: "the look-back the cost estimate counted, 0 when none ran"
+      - name: "cost_estimate"
+        ch_type: "String"
+        default: "''"
+        comment: "the fire's cost estimate as JSON, empty when none ran"
+      - name: "alert_status"
+        ch_type: "String"
+        default: "''"
+        comment: "waiting (to be tried again), sent or failed, empty when the fire had no alert"
+      - name: "alert_tries"
+        ch_type: "UInt32"
+        default: "0"
+        comment: "how many times the alert was tried"
+      - name: "alert_error"
+        ch_type: "String"
+        default: "''"
+        comment: "why a destination last missed the alert, by its name and never its URL"
+      - name: "alert_owed"
+        ch_type: "String"
+        default: "''"
+        comment: "a waiting alert as JSON: its message, the names of the destinations still owed it and when to try next"
+      - name: "updated"
+        ch_type: "DateTime64(3)"
+        default: "now64(3)"
   "1.1.0":
     date: "2026-11-27"
     type: model

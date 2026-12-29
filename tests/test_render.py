@@ -621,12 +621,22 @@ def test_ledgers_and_leases_carry_no_ttl(rendered, object_id):
         "`duration_ms` Float64 DEFAULT 0",
         "`cost_window_minutes` UInt32 DEFAULT 0",
         "`cost_estimate` String DEFAULT ''",
+        "`alert_status` String DEFAULT ''",
+        "`alert_tries` UInt32 DEFAULT 0",
+        "`alert_error` String DEFAULT ''",
+        "`alert_owed` String DEFAULT ''",
     ],
 )
-def test_a_hunt_fire_stores_its_error_duration_and_cost(rendered, column):
-    """The engine's hunt runner writes these on every finished fire, so each needs a default."""
+def test_a_hunt_fire_stores_its_error_duration_cost_and_alert(rendered, column):
+    """The hunt runner leaves a column out where a fire has nothing for it, so each needs a default."""
     for platform in PLATFORMS:
         assert column in rendered[platform]["data.hunt_run"].statements[0], platform
+
+
+def test_the_waiting_alerts_of_hunt_run_are_indexed(rendered):
+    for platform in PLATFORMS:
+        create = rendered[platform]["data.hunt_run"].statements[0]
+        assert "INDEX idx_alert_status alert_status TYPE set(0) GRANULARITY 1" in create, platform
 
 
 def test_the_data_database_is_a_parameter(manifest):

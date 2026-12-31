@@ -72,6 +72,9 @@ WINDOWS_INTAKE = "windows_event"
 
 INTAKES = ("beats", "receiver", "fetcher", AGENT_INTAKE, *EDGE_INTAKES, WINDOWS_INTAKE)
 
+# A variant also takes compliance records, which come in through a source's own intakes.
+VARIANT_INTAKES = (*INTAKES, "compliance")
+
 FRAMINGS = ("line", "body")
 
 # A source arrives by the first of these it lists, and its body carries that origin.
@@ -837,9 +840,9 @@ def test_every_elastic_entry_runs_on_its_variants(catalogue):
 def test_every_elastic_variant_accepts_known_intakes():
     found = []
     for variant, intakes in ELASTIC_VARIANTS.items():
-        if not (isinstance(intakes, list)) or not (intakes) or not (set(intakes) <= set(INTAKES)):
+        if not isinstance(intakes, list) or not intakes or not set(intakes) <= set(VARIANT_INTAKES):
             found.append(
-                f"variant {variant!r}: intakes {intakes!r} must be a non-empty subset of {INTAKES!r}"
+                f"variant {variant!r}: intakes {intakes!r} must be a non-empty subset of {VARIANT_INTAKES!r}"
             )
     assert not (found), "\n".join(found)
 

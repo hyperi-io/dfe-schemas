@@ -8,7 +8,7 @@ Defines the core ClickHouse objects and Kafka bootstrap topics a DFE deployment 
 
 ## What it does
 
-- `manifest.yaml` lists every object a deployment creates, in the order it creates them: databases, tables, views, TTLs, roles and grants, and the Kafka bootstrap topics. Adding a table is an entry there plus its definition file, never engine code, a Job or an init container.
+- `manifest.yaml` lists every core object a deployment creates, in the order it creates them: databases, tables, views, TTLs, roles and grants, and the Kafka bootstrap topics. Source tables and state topics are outside it. Adding a core table is an entry there plus its definition file, never engine code, a Job or an init container.
 - A renderer turns each object into checksummed output: ClickHouse DDL for the platform a connection reaches, Cloud or self-hosted, and a topic spec for a Kafka topic.
 - One table layout on every ClickHouse: the argumentless `Replicated<variant>` engine with no `ON CLUSTER`, which ClickHouse Cloud rewrites to `SharedMergeTree`.
 - The source meta schemas, the compatibility profiles, the shipped source catalogue, and the registries of table engines, column types and field maps dfe-engine validates sources against.

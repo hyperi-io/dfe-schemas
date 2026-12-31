@@ -3,6 +3,17 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.2.40](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.39...v0.2.40) (2026-12-31)
+
+### What's Changed
+* fix(roles): let the hunt runner read the server's memory limit by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/172
+* fix(licensing): ship every licence file in the wheel by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/173
+* fix(tests): accept the compliance variant input by @catinspace-au in https://github.com/hyperi-io/dfe-schemas/pull/174
+* chore(elastic-variants): sync from dfe-transform-elastic by @hypersec-ci-bot[bot] in https://github.com/hyperi-io/dfe-schemas/pull/166
+
+### New Contributors
+* @hypersec-ci-bot[bot] made their first contribution in https://github.com/hyperi-io/dfe-schemas/pull/166
+
 ## [0.2.39](https://github.com/hyperi-io/dfe-schemas/compare/v0.2.38...v0.2.39) (2026-12-29)
 
 ### What's Changed
